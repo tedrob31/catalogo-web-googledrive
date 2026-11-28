@@ -1051,9 +1051,9 @@ export default function WebMediaTab({
                     className="relative aspect-square w-full overflow-hidden bg-shell-raised cursor-pointer"
                   >
                     <img
-                      src={photo.thumbUrl}
+                      src={photo.gridUrl || photo.thumbUrl}
                       alt={photo.name}
-                      className={`h-full w-full object-cover transition ${isReplacing ? 'opacity-40' : ''}`}
+                      className={`h-full w-full object-contain transition ${isReplacing ? 'opacity-40' : ''}`}
                       loading="lazy"
                     />
 
@@ -1359,7 +1359,7 @@ export default function WebMediaTab({
 
             <div className="flex flex-1 items-center justify-center overflow-auto bg-shell-bg p-4">
               <img
-                src={previewPhoto.fullUrl}
+                src={previewPhoto.gridUrl || previewPhoto.fullUrl}
                 alt={previewPhoto.name}
                 className="max-h-[60vh] w-auto rounded object-contain"
               />

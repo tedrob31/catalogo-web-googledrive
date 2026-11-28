@@ -107,7 +107,7 @@ export async function PATCH(
       photo: {
         ...updatedPhoto,
         size_bytes: Number(updatedPhoto.size_bytes) || 0,
-        thumbUrl: ImageProfiles.thumbnail(updatedPhoto.r2_key),
+        thumbUrl: ImageProfiles.grid(updatedPhoto.r2_key),
         gridUrl: ImageProfiles.grid(updatedPhoto.r2_key),
         fullUrl: ImageProfiles.catalog(updatedPhoto.r2_key),
       },

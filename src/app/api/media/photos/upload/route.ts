@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
       uploadedPhotos.push({
         ...inserted,
         size_bytes: Number(inserted.size_bytes) || 0,
-        thumbUrl: ImageProfiles.thumbnail(inserted.r2_key),
+        thumbUrl: ImageProfiles.grid(inserted.r2_key),
         gridUrl: ImageProfiles.grid(inserted.r2_key),
         fullUrl: ImageProfiles.catalog(inserted.r2_key),
       });

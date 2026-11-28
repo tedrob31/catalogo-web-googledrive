@@ -93,7 +93,7 @@ export async function GET() {
         height: p.height ?? null,
         order_index: p.order_index ?? 0,
         created_at: p.created_at,
-        thumbUrl: ImageProfiles.thumbnail(p.r2_key),
+        thumbUrl: ImageProfiles.grid(p.r2_key),
         gridUrl: ImageProfiles.grid(p.r2_key),
         fullUrl: ImageProfiles.catalog(p.r2_key),
       }));

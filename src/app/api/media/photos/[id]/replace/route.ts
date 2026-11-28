@@ -146,7 +146,7 @@ export async function POST(
       photo: {
         ...updated,
         size_bytes: Number(updated.size_bytes) || 0,
-        thumbUrl: ImageProfiles.thumbnail(updated.r2_key),
+        thumbUrl: ImageProfiles.grid(updated.r2_key),
         gridUrl: ImageProfiles.grid(updated.r2_key),
         fullUrl: ImageProfiles.catalog(updated.r2_key),
       },
