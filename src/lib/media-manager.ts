@@ -179,6 +179,124 @@ export async function ensureInternalRootAlbum(
 }
 
 /**
+ * Encuentra o crea la carpeta privada de Portadas (`_covers`), excluida del catálogo público
+ * pero vinculada a `CoverSelectorModal` y `/api/covers`.
+ */
+export async function ensureInternalCoversAlbum(
+  adminClient: ReturnType<typeof createAdminClient>,
+  tenantId: string
+): Promise<{ id: string; name: string; slug: string; path: string; drive_folder_id: string }> {
+  const { data: existingCovers } = await adminClient
+    .from('albums')
+    .select('id, name, slug, path, drive_folder_id')
+    .eq('tenant_id', tenantId)
+    .or('path.eq._covers,drive_folder_id.eq.local_covers')
+    .order('order_index', { ascending: true })
+    .limit(1);
+
+  if (existingCovers && existingCovers.length > 0) {
+    return existingCovers[0];
+  }
+
+  const { data: created, error } = await adminClient
+    .from('albums')
+    .insert({
+      tenant_id: tenantId,
+      drive_folder_id: 'local_covers',
+      name: 'Portadas',
+      slug: '_covers',
+      parent_id: null,
+      path: '_covers',
+      order_index: 9999,
+      updated_at: new Date().toISOString(),
+    })
+    .select('id, name, slug, path, drive_folder_id')
+    .single();
+
+  if (error || !created) {
+    throw new Error(error?.message || 'No se pudo inicializar la carpeta de Portadas.');
+  }
+
+  return created;
+}
+
+/**
+ * Lee el contador persistente de cambios en borrador del Gestor Web aún no publicados.
+ */
+export async function getMediaPendingChanges(
+  adminClient: ReturnType<typeof createAdminClient>,
+  tenantId: string
+): Promise<number> {
+  const { data: cfg } = await adminClient
+    .from('tenant_configs')
+    .select('settings')
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  const settings = (cfg?.settings as Record<string, any>) || {};
+  return Math.max(0, Number(settings.media_pending_changes) || 0);
+}
+
+/**
+ * Registra un cambio en borrador del Gestor Web sin purgar Cloudflare todavía.
+ */
+export async function markMediaPendingChange(
+  adminClient: ReturnType<typeof createAdminClient>,
+  tenantId: string,
+  delta = 1
+): Promise<number> {
+  const { data: cfg } = await adminClient
+    .from('tenant_configs')
+    .select('settings')
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  const settings = (cfg?.settings as Record<string, any>) || {};
+  const nextCount = Math.max(0, Number(settings.media_pending_changes) || 0) + Math.max(1, delta);
+
+  await adminClient
+    .from('tenant_configs')
+    .update({
+      settings: {
+        ...settings,
+        media_pending_changes: nextCount,
+        media_draft_updated_at: new Date().toISOString(),
+      },
+      updated_at: new Date().toISOString(),
+    })
+    .eq('tenant_id', tenantId);
+
+  return nextCount;
+}
+
+/**
+ * Limpia el marcador de cambios pendientes una vez publicados al catálogo público.
+ */
+export async function clearMediaPendingChanges(
+  adminClient: ReturnType<typeof createAdminClient>,
+  tenantId: string
+): Promise<void> {
+  const { data: cfg } = await adminClient
+    .from('tenant_configs')
+    .select('settings')
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  const settings = (cfg?.settings as Record<string, any>) || {};
+  await adminClient
+    .from('tenant_configs')
+    .update({
+      settings: {
+        ...settings,
+        media_pending_changes: 0,
+        media_published_at: new Date().toISOString(),
+      },
+      updated_at: new Date().toISOString(),
+    })
+    .eq('tenant_id', tenantId);
+}
+
+/**
  * Recalcula exactamente los contadores reales del tenant desde Supabase `photos`
  * para mantener `current_photos_count` y `current_storage_bytes` siempre sincronizados.
  */

@@ -7,7 +7,7 @@ import {
   isSupportedImageUpload,
   computeMd5Hex,
   recalculateTenantUsage,
-  invalidateAndPurgeTenantCatalog,
+  markMediaPendingChange,
   replaceR2KeyReferencesInCovers,
 } from '@/lib/media-manager';
 import { extractImageDimensionsFromBuffer } from '@/lib/image-dimensions';
@@ -38,7 +38,7 @@ export async function POST(
 
     const { data: photo } = await adminClient
       .from('photos')
-      .select('id, album_id, drive_file_id, name, r2_key, size_bytes, albums ( slug )')
+      .select('id, album_id, drive_file_id, name, r2_key, size_bytes, albums ( slug, path )')
       .eq('id', id)
       .eq('tenant_id', tenant.id)
       .maybeSingle();
@@ -89,6 +89,7 @@ export async function POST(
     const ext = getImageExtensionFromMimeAndName(mimeType, file.name);
     const nextName = keepName ? photo.name : file.name.trim() || photo.name;
     const albumSlug = (photo.albums as any)?.slug || 'general';
+    const isCover = Boolean((photo.albums as any)?.path?.startsWith('_covers'));
 
     const newR2Key = buildImmutableR2PhotoKey({
       tenantId: tenant.id,
@@ -97,6 +98,7 @@ export async function POST(
       fileId: photo.drive_file_id || photo.id,
       contentHash: md5,
       extension: ext,
+      isCover,
     });
 
     await uploadBufferToR2(newR2Key, buffer, mimeType);
@@ -140,7 +142,7 @@ export async function POST(
     }
 
     const usage = await recalculateTenantUsage(adminClient, tenant.id);
-    await invalidateAndPurgeTenantCatalog(tenant);
+    const pendingChanges = await markMediaPendingChange(adminClient, tenant.id, 1);
 
     return NextResponse.json({
       photo: {
@@ -151,6 +153,7 @@ export async function POST(
         fullUrl: ImageProfiles.catalog(updated.r2_key),
       },
       usage,
+      pendingChanges,
     });
   } catch (err: any) {
     console.error('[API Media Photo Replace] Error:', err);

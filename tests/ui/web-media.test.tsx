@@ -75,6 +75,47 @@ describe('DashboardStatusStrip en modo Gestor Web', () => {
     expect(onQuickUpload).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /^Sincronizar$/i })).toBeNull();
   });
+
+  it('muestra Publicar (N) activo cuando hay cambios pendientes y Publicado deshabilitado cuando no', () => {
+    const onPublish = vi.fn();
+    const { rerender } = render(
+      <DashboardStatusStrip
+        mediaSource="internal"
+        driveConnected={false}
+        syncing={false}
+        onSyncNow={vi.fn()}
+        onQuickUpload={vi.fn()}
+        pendingMediaChanges={3}
+        onPublishMediaChanges={onPublish}
+        onOpenNav={vi.fn()}
+        theme="dark"
+        onToggleTheme={vi.fn()}
+      />
+    );
+
+    const publishBtn = screen.getByRole('button', { name: /Publicar \(3\)/i }) as HTMLButtonElement;
+    expect(publishBtn.disabled).toBe(false);
+    fireEvent.click(publishBtn);
+    expect(onPublish).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <DashboardStatusStrip
+        mediaSource="internal"
+        driveConnected={false}
+        syncing={false}
+        onSyncNow={vi.fn()}
+        onQuickUpload={vi.fn()}
+        pendingMediaChanges={0}
+        onPublishMediaChanges={onPublish}
+        onOpenNav={vi.fn()}
+        theme="dark"
+        onToggleTheme={vi.fn()}
+      />
+    );
+
+    const doneBtn = screen.getByRole('button', { name: /^Publicado$/i }) as HTMLButtonElement;
+    expect(doneBtn.disabled).toBe(true);
+  });
 });
 
 describe('media-utils', () => {

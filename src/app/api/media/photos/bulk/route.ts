@@ -4,7 +4,7 @@ import {
   getAuthorizedTenantContext,
   cleanupAfterMediaDeletion,
   recalculateTenantUsage,
-  invalidateAndPurgeTenantCatalog,
+  markMediaPendingChange,
 } from '@/lib/media-manager';
 
 export const dynamic = 'force-dynamic';
@@ -75,12 +75,13 @@ export async function POST(request: NextRequest) {
       });
 
       const usage = await recalculateTenantUsage(adminClient, tenant.id);
-      await invalidateAndPurgeTenantCatalog(tenant);
+      const pendingChanges = await markMediaPendingChange(adminClient, tenant.id, 1);
 
       return NextResponse.json({
         success: true,
         affected: matchedIds.length,
         usage,
+        pendingChanges,
       });
     }
 
@@ -111,10 +112,11 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: updErr.message }, { status: 500 });
       }
 
-      await invalidateAndPurgeTenantCatalog(tenant);
+      const pendingChanges = await markMediaPendingChange(adminClient, tenant.id, 1);
       return NextResponse.json({
         success: true,
         affected: matchedIds.length,
+        pendingChanges,
       });
     }
 

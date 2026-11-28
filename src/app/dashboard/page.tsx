@@ -155,6 +155,13 @@ export default function TenantDashboard() {
   const [disconnectingDrive, setDisconnectingDrive] = useState(false);
   const [switchingSource, setSwitchingSource] = useState(false);
   const [quickUploadSignal, setQuickUploadSignal] = useState(0);
+  const [pendingMediaChanges, setPendingMediaChanges] = useState(0);
+  const [publishingMediaChanges, setPublishingMediaChanges] = useState(false);
+  const [webMediaSectionSignal, setWebMediaSectionSignal] = useState<{
+    mode: 'catalog' | 'covers';
+    nonce: number;
+  } | null>(null);
+  const [webTreeRefreshSignal, setWebTreeRefreshSignal] = useState(0);
 
   // Modal de selección de portadas
   const [coverModal, setCoverModal] = useState<{
@@ -233,6 +240,7 @@ export default function TenantDashboard() {
       const rawSettings = (cfg.settings as Record<string, any>) || {};
       const loadedCovers = (rawSettings.folder_covers as Record<string, string>) || {};
       setSavedFolderCovers(loadedCovers);
+      setPendingMediaChanges(Math.max(0, Number(rawSettings.media_pending_changes) || 0));
       const loadedData = {
         name: t.name,
         subdomain: t.subdomain,
@@ -684,6 +692,27 @@ export default function TenantDashboard() {
     );
   }, []);
 
+  async function handlePublishMediaChanges() {
+    if (publishingMediaChanges || pendingMediaChanges === 0) return;
+    setPublishingMediaChanges(true);
+    try {
+      const res = await fetch('/api/media/publish', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        pushToast('error', data.error || 'No se pudieron publicar los cambios.');
+        return;
+      }
+      setPendingMediaChanges(0);
+      if (data.usage) handleUsageUpdate(data.usage);
+      pushToast('ok', data.message || 'Cambios publicados en tu catálogo público.');
+      await refreshMediaMetadata();
+    } catch {
+      pushToast('error', 'Error de conexión al publicar cambios.');
+    } finally {
+      setPublishingMediaChanges(false);
+    }
+  }
+
   async function executeSourceChange(targetSource: 'drive' | 'internal', clearCatalogFirst = false) {
     setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
     setSwitchingSource(true);
@@ -996,6 +1025,27 @@ export default function TenantDashboard() {
       const newCovers = { ...configForm.folder_covers, [albumId]: url };
       setConfigForm((prev) => ({ ...prev, folder_covers: newCovers }));
 
+      if (tenant?.media_source === 'internal') {
+        try {
+          const res = await fetch(`/api/media/albums/${albumId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ coverPhotoR2Key: r2Key || null }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Error asignando portada.');
+          if (typeof data.pendingChanges === 'number') {
+            setPendingMediaChanges(data.pendingChanges);
+          }
+          setWebTreeRefreshSignal((n) => n + 1);
+          await refreshMediaMetadata();
+          pushToast('ok', 'Portada asignada en borrador. Pulsa «Publicar cambios» al finalizar.');
+        } catch (err: any) {
+          pushToast('error', err?.message || 'No se pudo guardar la portada.');
+        }
+        return;
+      }
+
       if (r2Key) {
         setPendingR2Keys((prev) => ({ ...prev, [albumId]: r2Key }));
       }
@@ -1149,6 +1199,9 @@ export default function TenantDashboard() {
             setActiveTab('drive');
             setQuickUploadSignal((n) => n + 1);
           }}
+          pendingMediaChanges={pendingMediaChanges}
+          publishingMediaChanges={publishingMediaChanges}
+          onPublishMediaChanges={handlePublishMediaChanges}
           onCancelSync={handleCancelSync}
           cancellingSync={cancellingSync}
           syncProgress={syncProgress}
@@ -1182,6 +1235,13 @@ export default function TenantDashboard() {
                 onCatalogChanged={refreshMediaMetadata}
                 onUsageUpdate={handleUsageUpdate}
                 quickUploadSignal={quickUploadSignal}
+                pendingChanges={pendingMediaChanges}
+                publishingChanges={publishingMediaChanges}
+                onPublishChanges={handlePublishMediaChanges}
+                onPendingChangesUpdate={setPendingMediaChanges}
+                onOpenCoverSelector={handleOpenCoverSelector}
+                sectionSwitchSignal={webMediaSectionSignal}
+                treeRefreshSignal={webTreeRefreshSignal}
               />
             ) : (
               <DriveTab
@@ -1270,6 +1330,15 @@ export default function TenantDashboard() {
         title={coverModal.title}
         availableCovers={availableCovers}
         detailedPhotos={detailedPhotos}
+        emptyActionLabel={mediaSource === 'internal' ? 'Subir imágenes a Portadas' : undefined}
+        onEmptyAction={
+          mediaSource === 'internal'
+            ? () => {
+                setActiveTab('drive');
+                setWebMediaSectionSignal({ mode: 'covers', nonce: Date.now() });
+              }
+            : undefined
+        }
       />
 
       {/* 6. Modal Amigable de Sesión Expirada (7 días en Beta) */}

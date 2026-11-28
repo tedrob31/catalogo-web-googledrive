@@ -21,6 +21,9 @@ import {
   FaEllipsisV,
   FaEye,
   FaFolderOpen,
+  FaImage,
+  FaUndo,
+  FaCheckCircle,
 } from 'react-icons/fa';
 import ShellConfirmModal from './ShellConfirmModal';
 
@@ -64,6 +67,13 @@ interface WebMediaTabProps {
   onCatalogChanged: () => void | Promise<void>;
   onUsageUpdate?: (usage: WebMediaUsage) => void;
   quickUploadSignal?: number;
+  pendingChanges?: number;
+  publishingChanges?: boolean;
+  onPublishChanges?: () => void | Promise<void>;
+  onPendingChangesUpdate?: (count: number) => void;
+  onOpenCoverSelector?: (albumId: string) => void;
+  sectionSwitchSignal?: { mode: 'catalog' | 'covers'; nonce: number } | null;
+  treeRefreshSignal?: number;
 }
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // Comprimir si supera 8 MB para respetar límite de petición y ahorrar espacio
@@ -132,11 +142,21 @@ export default function WebMediaTab({
   onCatalogChanged,
   onUsageUpdate,
   quickUploadSignal = 0,
+  pendingChanges = 0,
+  publishingChanges = false,
+  onPublishChanges,
+  onPendingChangesUpdate,
+  onOpenCoverSelector,
+  sectionSwitchSignal = null,
+  treeRefreshSignal = 0,
 }: WebMediaTabProps) {
   const [loading, setLoading] = useState(true);
+  const [sectionMode, setSectionMode] = useState<'catalog' | 'covers'>('catalog');
   const [albums, setAlbums] = useState<WebMediaAlbum[]>([]);
   const [photos, setPhotos] = useState<WebMediaPhoto[]>([]);
+  const [coverPhotos, setCoverPhotos] = useState<WebMediaPhoto[]>([]);
   const [rootAlbumId, setRootAlbumId] = useState<string | null>(null);
+  const [coversAlbumId, setCoversAlbumId] = useState<string | null>(null);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [usage, setUsage] = useState<WebMediaUsage | null>(null);
 
@@ -219,13 +239,20 @@ export default function WebMediaTab({
 
       const loadedAlbums: WebMediaAlbum[] = data.albums || [];
       const loadedPhotos: WebMediaPhoto[] = data.photos || [];
+      const loadedCoverPhotos: WebMediaPhoto[] = data.coverPhotos || [];
       const loadedRootId: string | null = data.rootAlbumId || null;
+      const loadedCoversId: string | null = data.coversAlbumId || null;
 
       setAlbums(loadedAlbums);
       setPhotos(loadedPhotos);
+      setCoverPhotos(loadedCoverPhotos);
       setRootAlbumId(loadedRootId);
+      setCoversAlbumId(loadedCoversId);
       setUsage(data.usage || null);
       if (data.usage && onUsageUpdate) onUsageUpdate(data.usage);
+      if (typeof data.pendingChanges === 'number' && onPendingChangesUpdate) {
+        onPendingChangesUpdate(data.pendingChanges);
+      }
 
       setCurrentFolderId((prev) => {
         if (prev && loadedAlbums.some((a) => a.id === prev)) return prev;
@@ -236,11 +263,26 @@ export default function WebMediaTab({
     } finally {
       setLoading(false);
     }
-  }, [onNotify, onUsageUpdate]);
+  }, [onNotify, onUsageUpdate, onPendingChangesUpdate]);
 
   useEffect(() => {
     loadTree();
   }, [loadTree]);
+
+  useEffect(() => {
+    if (treeRefreshSignal > 0) {
+      loadTree(true);
+    }
+  }, [treeRefreshSignal, loadTree]);
+
+  useEffect(() => {
+    if (sectionSwitchSignal) {
+      setSectionMode(sectionSwitchSignal.mode);
+      setSelectedPhotoIds(new Set());
+      setSelectMode(false);
+      setSearchQuery('');
+    }
+  }, [sectionSwitchSignal]);
 
   // Mapas memorizados para navegación O(1)
   const albumMap = useMemo(() => {
@@ -292,6 +334,7 @@ export default function WebMediaTab({
   const trimmedSearch = searchQuery.trim().toLowerCase();
 
   const visibleFolders = useMemo(() => {
+    if (sectionMode === 'covers') return [];
     if (trimmedSearch) {
       return albums.filter(
         (a) => !a.isRoot && a.name.toLowerCase().includes(trimmedSearch)
@@ -299,21 +342,28 @@ export default function WebMediaTab({
     }
     if (!currentFolderId) return [];
     return subAlbumsByParent.get(currentFolderId) || [];
-  }, [trimmedSearch, albums, currentFolderId, subAlbumsByParent]);
+  }, [sectionMode, trimmedSearch, albums, currentFolderId, subAlbumsByParent]);
 
   const visiblePhotos = useMemo(() => {
+    if (sectionMode === 'covers') {
+      if (trimmedSearch) {
+        return coverPhotos.filter((p) => p.name.toLowerCase().includes(trimmedSearch));
+      }
+      return coverPhotos;
+    }
     if (trimmedSearch) {
       return photos.filter((p) => p.name.toLowerCase().includes(trimmedSearch));
     }
     if (!currentFolderId) return [];
     return photosByAlbum.get(currentFolderId) || [];
-  }, [trimmedSearch, photos, currentFolderId, photosByAlbum]);
+  }, [sectionMode, trimmedSearch, coverPhotos, photos, currentFolderId, photosByAlbum]);
 
   // Subida en lotes controlados (hasta 4 imágenes por petición)
   const handleUploadFiles = useCallback(
     async (acceptedFiles: File[]) => {
       if (!acceptedFiles || acceptedFiles.length === 0) return;
-      const targetAlbumId = currentFolderId || rootAlbumId;
+      const targetAlbumId =
+        sectionMode === 'covers' ? coversAlbumId : currentFolderId || rootAlbumId;
       if (!targetAlbumId) {
         onNotify('warn', 'Espera a que cargue la carpeta destino.');
         return;
@@ -377,8 +427,8 @@ export default function WebMediaTab({
         onNotify(
           'ok',
           uploadedCount === 1
-            ? 'Imagen subida y publicada en el catálogo.'
-            : `${uploadedCount} imágenes subidas y publicadas.`
+            ? 'Imagen subida al borrador. Pulsa «Publicar cambios» para reflejarla al público.'
+            : `${uploadedCount} imágenes subidas al borrador. Pulsa «Publicar cambios» al finalizar.`
         );
         await loadTree(true);
         await onCatalogChanged();
@@ -392,7 +442,7 @@ export default function WebMediaTab({
         setUploadingState(null);
       }
     },
-    [currentFolderId, rootAlbumId, usage, onNotify, loadTree, onCatalogChanged]
+    [sectionMode, coversAlbumId, currentFolderId, rootAlbumId, usage, onNotify, loadTree, onCatalogChanged]
   );
 
   const { getRootProps, getInputProps, isDragActive, open: openDropzonePicker } = useDropzone({
@@ -564,11 +614,30 @@ export default function WebMediaTab({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error asignando portada.');
-      onNotify('ok', `"${photo.name}" ahora es la portada de la carpeta.`);
+      onNotify('ok', `"${photo.name}" asignada como portada en borrador.`);
       await loadTree(true);
       await onCatalogChanged();
     } catch (err: any) {
       onNotify('error', err?.message || 'No se pudo asignar la portada.');
+    }
+  }
+
+  // Quitar portada personalizada de una carpeta
+  async function handleResetAlbumCover(album: WebMediaAlbum) {
+    setOpenMenuId(null);
+    try {
+      const res = await fetch(`/api/media/albums/${album.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coverPhotoR2Key: null }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error quitando portada.');
+      onNotify('ok', `Portada de "${album.name}" restablecida en borrador.`);
+      await loadTree(true);
+      await onCatalogChanged();
+    } catch (err: any) {
+      onNotify('error', err?.message || 'No se pudo quitar la portada.');
     }
   }
 
@@ -692,75 +761,167 @@ export default function WebMediaTab({
           <div className="flex max-w-md flex-col items-center rounded-xl border-2 border-dashed border-shell-accent bg-shell-surface p-8 text-center">
             <FaCloudUploadAlt className="mb-3 text-4xl text-shell-accent" aria-hidden="true" />
             <p className="text-[15px] font-semibold text-shell-ink">
-              Suelta tus fotos para subirlas a «{currentAlbum?.isRoot ? 'Inicio' : currentAlbum?.name || 'Inicio'}»
+              Suelta tus fotos para subirlas a «
+              {sectionMode === 'covers'
+                ? 'Portadas'
+                : currentAlbum?.isRoot
+                  ? 'Inicio'
+                  : currentAlbum?.name || 'Inicio'}
+              »
             </p>
             <p className="mt-1 text-[12.5px] text-shell-muted">
-              Se publicarán automáticamente en tu catálogo.
+              Se guardarán en tu borrador hasta que pulses «Publicar cambios».
             </p>
           </div>
         </div>
       )}
 
+      {/* Selector de sección (Catálogo vs Carpeta de Portadas) + Control de cambios */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-shell-line bg-shell-surface px-4 py-3">
+        <div className="inline-flex rounded-lg border border-shell-line bg-shell-bg p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSectionMode('catalog');
+              setSelectedPhotoIds(new Set());
+              setSelectMode(false);
+              setSearchQuery('');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-semibold transition cursor-pointer ${
+              sectionMode === 'catalog'
+                ? 'bg-shell-raised text-shell-ink shadow-sm'
+                : 'text-shell-muted hover:text-shell-ink'
+            }`}
+          >
+            <FaFolderOpen className={sectionMode === 'catalog' ? 'text-shell-accent' : ''} aria-hidden="true" />
+            <span>Catálogo</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSectionMode('covers');
+              setSelectedPhotoIds(new Set());
+              setSelectMode(false);
+              setSearchQuery('');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-semibold transition cursor-pointer ${
+              sectionMode === 'covers'
+                ? 'bg-shell-raised text-shell-ink shadow-sm'
+                : 'text-shell-muted hover:text-shell-ink'
+            }`}
+          >
+            <FaImage className={sectionMode === 'covers' ? 'text-shell-accent' : ''} aria-hidden="true" />
+            <span>Portadas ({coverPhotos.length})</span>
+          </button>
+        </div>
+
+        {/* Control de estado de publicación */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {pendingChanges > 0 ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-shell-warn/40 bg-shell-warn/10 px-2.5 py-1 text-[12px] font-medium text-shell-warn">
+                <span>
+                  {pendingChanges} cambio{pendingChanges === 1 ? '' : 's'} sin publicar
+                </span>
+              </span>
+              {onPublishChanges && (
+                <button
+                  type="button"
+                  onClick={() => onPublishChanges()}
+                  disabled={publishingChanges}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-shell-accent bg-shell-accent px-3.5 text-[12.5px] font-semibold text-shell-accent-ink transition hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                >
+                  <FaSync className={publishingChanges ? 'animate-spin text-[11px]' : 'text-[11px]'} aria-hidden="true" />
+                  <span>{publishingChanges ? 'Publicando…' : 'Publicar cambios'}</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-shell-muted">
+              <FaCheckCircle className="text-[11px] text-shell-accent" aria-hidden="true" />
+              <span>Todo publicado en tu catálogo</span>
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* Encabezado + Barra de Herramientas Responsive */}
       <div className="flex flex-col gap-3 rounded-lg border border-shell-line bg-shell-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Breadcrumbs táctiles */}
-          <nav aria-label="Ruta de carpetas" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 text-[13px]">
-            {breadcrumbs.map((crumb, idx) => {
-              const isLast = idx === breadcrumbs.length - 1;
-              const label = crumb.isRoot ? 'Inicio' : crumb.name;
-              return (
-                <div key={crumb.id} className="flex shrink-0 items-center gap-1">
-                  {idx > 0 && <FaChevronRight className="text-[10px] text-shell-muted" aria-hidden="true" />}
-                  <button
-                    type="button"
-                    disabled={isLast && !trimmedSearch}
-                    onClick={() => {
-                      setSearchQuery('');
-                      setCurrentFolderId(crumb.id);
-                    }}
-                    className={`rounded px-2 py-1 transition cursor-pointer ${
-                      isLast && !trimmedSearch
-                        ? 'bg-shell-raised font-semibold text-shell-ink'
-                        : 'text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                </div>
-              );
-            })}
-          </nav>
+          {sectionMode === 'covers' ? (
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[13.5px] font-semibold text-shell-ink">
+                Carpeta de Portadas (privada)
+              </h3>
+              <p className="text-[11.5px] text-shell-muted">
+                No aparece como categoría en tu tienda. Úsala para elegir portadas de tus carpetas, logotipo o fondo.
+              </p>
+            </div>
+          ) : (
+            /* Breadcrumbs táctiles */
+            <nav aria-label="Ruta de carpetas" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 text-[13px]">
+              {breadcrumbs.map((crumb, idx) => {
+                const isLast = idx === breadcrumbs.length - 1;
+                const label = crumb.isRoot ? 'Inicio' : crumb.name;
+                return (
+                  <div key={crumb.id} className="flex shrink-0 items-center gap-1">
+                    {idx > 0 && <FaChevronRight className="text-[10px] text-shell-muted" aria-hidden="true" />}
+                    <button
+                      type="button"
+                      disabled={isLast && !trimmedSearch}
+                      onClick={() => {
+                        setSearchQuery('');
+                        setCurrentFolderId(crumb.id);
+                      }}
+                      className={`rounded px-2 py-1 transition cursor-pointer ${
+                        isLast && !trimmedSearch
+                          ? 'bg-shell-raised font-semibold text-shell-ink'
+                          : 'text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  </div>
+                );
+              })}
+            </nav>
+          )}
 
           {/* Botones de acción (móvil y escritorio) */}
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            {currentAlbum && !currentAlbum.isRoot && currentAlbum.parent_id && !trimmedSearch && (
+            {sectionMode === 'catalog' &&
+              currentAlbum &&
+              !currentAlbum.isRoot &&
+              currentAlbum.parent_id &&
+              !trimmedSearch && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentFolderId(currentAlbum.parent_id)}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-shell-line-strong bg-shell-raised px-2.5 text-[12px] font-medium text-shell-ink transition hover:border-shell-muted cursor-pointer"
+                >
+                  <FaArrowLeft className="text-[10px]" aria-hidden="true" />
+                  <span>Atrás</span>
+                </button>
+              )}
+
+            {sectionMode === 'catalog' && (
               <button
                 type="button"
-                onClick={() => setCurrentFolderId(currentAlbum.parent_id)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-shell-line-strong bg-shell-raised px-2.5 text-[12px] font-medium text-shell-ink transition hover:border-shell-muted cursor-pointer"
+                onClick={() =>
+                  setNameModal({
+                    open: true,
+                    mode: 'create_album',
+                    title: `Nueva carpeta en "${currentAlbum?.isRoot ? 'Inicio' : currentAlbum?.name || 'Inicio'}"`,
+                    value: '',
+                    submitting: false,
+                  })
+                }
+                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md border border-shell-line-strong bg-shell-raised px-3 text-[12.5px] font-medium text-shell-ink transition hover:border-shell-muted sm:flex-initial cursor-pointer"
               >
-                <FaArrowLeft className="text-[10px]" aria-hidden="true" />
-                <span>Atrás</span>
+                <FaFolderPlus className="text-shell-accent" aria-hidden="true" />
+                <span>Nueva carpeta</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={() =>
-                setNameModal({
-                  open: true,
-                  mode: 'create_album',
-                  title: `Nueva carpeta en "${currentAlbum?.isRoot ? 'Inicio' : currentAlbum?.name || 'Inicio'}"`,
-                  value: '',
-                  submitting: false,
-                })
-              }
-              className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md border border-shell-line-strong bg-shell-raised px-3 text-[12.5px] font-medium text-shell-ink transition hover:border-shell-muted sm:flex-initial cursor-pointer"
-            >
-              <FaFolderPlus className="text-shell-accent" aria-hidden="true" />
-              <span>Nueva carpeta</span>
-            </button>
 
             <button
               type="button"
@@ -769,7 +930,7 @@ export default function WebMediaTab({
               className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md border border-shell-accent bg-shell-accent px-3.5 text-[12.5px] font-semibold text-shell-accent-ink transition hover:opacity-90 disabled:opacity-50 sm:flex-initial cursor-pointer"
             >
               <FaCloudUploadAlt aria-hidden="true" />
-              <span>Subir fotos</span>
+              <span>{sectionMode === 'covers' ? 'Subir portadas' : 'Subir fotos'}</span>
             </button>
           </div>
         </div>
@@ -785,7 +946,11 @@ export default function WebMediaTab({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar carpetas o fotos en todo tu catálogo..."
+              placeholder={
+                sectionMode === 'covers'
+                  ? 'Buscar en tus portadas...'
+                  : 'Buscar carpetas o fotos en todo tu catálogo...'
+              }
               className="h-[36px] w-full rounded-md border border-shell-line bg-shell-bg pl-8 pr-8 text-[12.5px] text-shell-ink placeholder:text-shell-muted focus:border-shell-accent focus:outline-none"
             />
             {searchQuery && (
@@ -852,7 +1017,11 @@ export default function WebMediaTab({
             <span>
               Arrastra fotos aquí desde tu PC o toca para subir desde tu celular a{' '}
               <strong className="font-semibold text-shell-ink">
-                {currentAlbum?.isRoot ? 'Inicio' : currentAlbum?.name || 'Inicio'}
+                {sectionMode === 'covers'
+                  ? 'Portadas'
+                  : currentAlbum?.isRoot
+                    ? 'Inicio'
+                    : currentAlbum?.name || 'Inicio'}
               </strong>
             </span>
           </button>
@@ -928,7 +1097,30 @@ export default function WebMediaTab({
                   </button>
 
                   {menuOpen && (
-                    <div className="absolute right-2 top-12 z-30 w-44 rounded-lg border border-shell-line-strong bg-shell-surface p-1 shadow-lg">
+                    <div className="absolute right-2 top-12 z-30 w-48 rounded-lg border border-shell-line-strong bg-shell-surface p-1 shadow-lg">
+                      {onOpenCoverSelector && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onOpenCoverSelector(folder.id);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-[12.5px] text-shell-ink hover:bg-shell-raised cursor-pointer"
+                        >
+                          <FaImage className="text-[11px] text-shell-accent" />
+                          <span>{folder.cover_photo_r2_key ? 'Cambiar portada' : 'Elegir portada'}</span>
+                        </button>
+                      )}
+                      {folder.cover_photo_r2_key && (
+                        <button
+                          type="button"
+                          onClick={() => handleResetAlbumCover(folder)}
+                          className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-[12.5px] text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink cursor-pointer"
+                        >
+                          <FaUndo className="text-[11px] text-shell-muted" />
+                          <span>Quitar portada</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -1013,12 +1205,18 @@ export default function WebMediaTab({
             <div className="flex flex-col items-center justify-center rounded-lg border border-shell-line bg-shell-surface px-4 py-12 text-center">
               <FaFolderOpen className="mb-2.5 text-2xl text-shell-muted" aria-hidden="true" />
               <p className="text-[13.5px] font-medium text-shell-ink">
-                {trimmedSearch ? 'No encontramos resultados para tu búsqueda' : 'Esta carpeta está vacía'}
+                {trimmedSearch
+                  ? 'No encontramos resultados para tu búsqueda'
+                  : sectionMode === 'covers'
+                    ? 'No tienes portadas aún'
+                    : 'Esta carpeta está vacía'}
               </p>
               <p className="mt-1 max-w-sm text-[12px] text-shell-muted">
                 {trimmedSearch
-                  ? 'Prueba con otro nombre de carpeta o producto.'
-                  : 'Crea subcarpetas para organizar categorías o sube tus primeras fotos ahora.'}
+                  ? 'Prueba con otro nombre.'
+                  : sectionMode === 'covers'
+                    ? 'Sube aquí las imágenes que usarás como portada para tus carpetas o para el diseño de tu tienda.'
+                    : 'Crea subcarpetas para organizar categorías o sube tus primeras fotos ahora.'}
               </p>
             </div>
           ) : (
@@ -1150,7 +1348,7 @@ export default function WebMediaTab({
                         <FaImages className="text-[11px] text-shell-muted" />
                         <span>Reemplazar imagen</span>
                       </button>
-                      {parentAlbum && !parentAlbum.isRoot && (
+                      {sectionMode === 'catalog' && parentAlbum && !parentAlbum.isRoot && (
                         <button
                           type="button"
                           onClick={() => handleSetAsAlbumCover(photo)}
@@ -1160,23 +1358,25 @@ export default function WebMediaTab({
                           <span>Usar como portada</span>
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenMenuId(null);
-                          setMoveModal({
-                            open: true,
-                            type: 'photos',
-                            photoIds: [photo.id],
-                            targetAlbumId: photo.album_id,
-                            submitting: false,
-                          });
-                        }}
-                        className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[12px] text-shell-ink hover:bg-shell-raised cursor-pointer"
-                      >
-                        <FaExchangeAlt className="text-[11px] text-shell-muted" />
-                        <span>Mover a…</span>
-                      </button>
+                      {sectionMode === 'catalog' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setMoveModal({
+                              open: true,
+                              type: 'photos',
+                              photoIds: [photo.id],
+                              targetAlbumId: photo.album_id,
+                              submitting: false,
+                            });
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[12px] text-shell-ink hover:bg-shell-raised cursor-pointer"
+                        >
+                          <FaExchangeAlt className="text-[11px] text-shell-muted" />
+                          <span>Mover a…</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => requestDeleteSinglePhoto(photo)}
@@ -1201,21 +1401,23 @@ export default function WebMediaTab({
             {selectedPhotoIds.size} seleccionada{selectedPhotoIds.size === 1 ? '' : 's'}
           </span>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                setMoveModal({
-                  open: true,
-                  type: 'photos',
-                  photoIds: Array.from(selectedPhotoIds),
-                  targetAlbumId: currentFolderId || rootAlbumId || '',
-                  submitting: false,
-                })
-              }
-              className="rounded-md border border-shell-line-strong bg-shell-raised px-3 py-1.5 text-[12px] font-medium text-shell-ink hover:border-shell-muted cursor-pointer"
-            >
-              Mover a…
-            </button>
+            {sectionMode === 'catalog' && (
+              <button
+                type="button"
+                onClick={() =>
+                  setMoveModal({
+                    open: true,
+                    type: 'photos',
+                    photoIds: Array.from(selectedPhotoIds),
+                    targetAlbumId: currentFolderId || rootAlbumId || '',
+                    submitting: false,
+                  })
+                }
+                className="rounded-md border border-shell-line-strong bg-shell-raised px-3 py-1.5 text-[12px] font-medium text-shell-ink hover:border-shell-muted cursor-pointer"
+              >
+                Mover a…
+              </button>
+            )}
             <button
               type="button"
               onClick={requestBulkDelete}

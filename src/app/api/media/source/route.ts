@@ -3,9 +3,11 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import {
   getAuthorizedTenantContext,
   ensureInternalRootAlbum,
+  ensureInternalCoversAlbum,
   recalculateTenantUsage,
   invalidateAndPurgeTenantCatalog,
   cleanupAfterMediaDeletion,
+  clearMediaPendingChanges,
 } from '@/lib/media-manager';
 import { fetchAllTenantAlbums, fetchAllTenantPhotos } from '@/lib/catalog-db';
 
@@ -38,13 +40,19 @@ export async function POST(request: NextRequest) {
 
     if (tenant.media_source === targetSource) {
       if (targetSource === 'internal') {
-        await ensureInternalRootAlbum(adminClient, tenant.id);
+        await Promise.all([
+          ensureInternalRootAlbum(adminClient, tenant.id),
+          ensureInternalCoversAlbum(adminClient, tenant.id),
+        ]);
       }
       return NextResponse.json({ success: true, mediaSource: targetSource });
     }
 
     if (targetSource === 'internal') {
-      await ensureInternalRootAlbum(adminClient, tenant.id);
+      await Promise.all([
+        ensureInternalRootAlbum(adminClient, tenant.id),
+        ensureInternalCoversAlbum(adminClient, tenant.id),
+      ]);
 
       const { error: updErr } = await adminClient
         .from('tenants')
@@ -98,13 +106,15 @@ export async function POST(request: NextRequest) {
         deletedAlbumIds: albumIds,
       });
       await recalculateTenantUsage(adminClient, tenant.id);
+      await clearMediaPendingChanges(adminClient, tenant.id);
     } else if (allAlbums.length > 0) {
-      // Si solo existía la carpeta raíz vacía local_root, limpiarla
+      // Si solo existía la carpeta raíz o _covers vacíos, limpiarlos
       await adminClient
         .from('albums')
         .delete()
         .eq('tenant_id', tenant.id)
-        .eq('drive_folder_id', 'local_root');
+        .in('drive_folder_id', ['local_root', 'local_covers']);
+      await clearMediaPendingChanges(adminClient, tenant.id);
     }
 
     const { error: switchErr } = await adminClient

@@ -17,6 +17,8 @@ interface CoverSelectorModalProps {
     url: string;
     thumbnailUrl?: string;
   }>;
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
 }
 
 export default function CoverSelectorModal({
@@ -26,6 +28,8 @@ export default function CoverSelectorModal({
   title = 'Seleccionar Portada',
   availableCovers = [],
   detailedPhotos = [],
+  emptyActionLabel,
+  onEmptyAction,
 }: CoverSelectorModalProps) {
   const [search, setSearch] = useState('');
 
@@ -107,8 +111,22 @@ export default function CoverSelectorModal({
         {/* Image grid, kept with content-visibility for fast scrolling */}
         <div className="flex-1 overflow-y-auto overscroll-contain pr-1 [will-change:scroll-position]">
           {filteredItems.length === 0 ? (
-            <div className="py-16 text-center text-[12px] text-shell-muted">
-              No se encontraron imágenes disponibles. Sube fotos a la carpeta de Portadas o sincroniza tu catálogo.
+            <div className="flex flex-col items-center gap-3 py-16 text-center text-[12px] text-shell-muted">
+              <p>
+                No se encontraron imágenes disponibles. Sube fotos a la carpeta de Portadas o sincroniza tu catálogo.
+              </p>
+              {emptyActionLabel && onEmptyAction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEmptyAction();
+                  }}
+                  className="cursor-pointer rounded-md border border-shell-accent bg-shell-accent px-3.5 py-1.5 text-[12px] font-semibold text-shell-accent-ink transition hover:opacity-90"
+                >
+                  {emptyActionLabel}
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">

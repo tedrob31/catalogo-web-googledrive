@@ -6,6 +6,9 @@ interface Props {
   syncing: boolean;
   onSyncNow: () => void;
   onQuickUpload?: () => void;
+  pendingMediaChanges?: number;
+  publishingMediaChanges?: boolean;
+  onPublishMediaChanges?: () => void;
   onCancelSync?: () => void;
   cancellingSync?: boolean;
   syncProgress?: { processed: number; total: number; albums: number } | null;
@@ -47,6 +50,9 @@ export default function DashboardStatusStrip({
   syncing,
   onSyncNow,
   onQuickUpload,
+  pendingMediaChanges = 0,
+  publishingMediaChanges = false,
+  onPublishMediaChanges,
   onCancelSync,
   cancellingSync = false,
   syncProgress,
@@ -196,13 +202,42 @@ export default function DashboardStatusStrip({
         )}
 
         {isInternal ? (
-          <button
-            type="button"
-            onClick={onQuickUpload}
-            className="flex cursor-pointer items-center gap-1.5 rounded-md border border-shell-accent bg-shell-accent px-3 py-[6px] text-[12.5px] font-semibold text-shell-accent-ink transition hover:opacity-90"
-          >
-            + Subir fotos
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onQuickUpload}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-[6px] text-[12.5px] font-semibold transition ${
+                pendingMediaChanges > 0
+                  ? 'border-shell-line-strong bg-shell-raised text-shell-ink hover:border-shell-muted'
+                  : 'border-shell-accent bg-shell-accent text-shell-accent-ink hover:opacity-90'
+              }`}
+            >
+              + Subir fotos
+            </button>
+            {onPublishMediaChanges && (
+              <button
+                type="button"
+                onClick={onPublishMediaChanges}
+                disabled={publishingMediaChanges || pendingMediaChanges === 0}
+                title={
+                  pendingMediaChanges > 0
+                    ? 'Publica tus cambios acumulados y actualiza tu catálogo público'
+                    : 'Todos los cambios ya están publicados'
+                }
+                className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-[6px] text-[12.5px] font-semibold transition disabled:cursor-default ${
+                  pendingMediaChanges > 0
+                    ? 'border-shell-accent bg-shell-accent text-shell-accent-ink hover:opacity-90 disabled:opacity-60'
+                    : 'border-shell-line bg-shell-raised text-shell-muted opacity-70'
+                }`}
+              >
+                {publishingMediaChanges
+                  ? 'Publicando…'
+                  : pendingMediaChanges > 0
+                    ? `Publicar (${pendingMediaChanges})`
+                    : 'Publicado'}
+              </button>
+            )}
+          </div>
         ) : (
           <button
             onClick={onSyncNow}

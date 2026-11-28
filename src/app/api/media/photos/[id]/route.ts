@@ -5,7 +5,7 @@ import {
   getAuthorizedTenantContext,
   cleanupAfterMediaDeletion,
   recalculateTenantUsage,
-  invalidateAndPurgeTenantCatalog,
+  markMediaPendingChange,
 } from '@/lib/media-manager';
 import { ImageProfiles } from '@/lib/cloudflare-images';
 
@@ -101,7 +101,7 @@ export async function PATCH(
         .eq('tenant_id', tenant.id);
     }
 
-    await invalidateAndPurgeTenantCatalog(tenant);
+    const pendingChanges = await markMediaPendingChange(adminClient, tenant.id, 1);
 
     return NextResponse.json({
       photo: {
@@ -111,6 +111,7 @@ export async function PATCH(
         gridUrl: ImageProfiles.grid(updatedPhoto.r2_key),
         fullUrl: ImageProfiles.catalog(updatedPhoto.r2_key),
       },
+      pendingChanges,
     });
   } catch (err: any) {
     console.error('[API Media Photos PATCH] Error:', err);
@@ -174,9 +175,9 @@ export async function DELETE(
     });
 
     const usage = await recalculateTenantUsage(adminClient, tenant.id);
-    await invalidateAndPurgeTenantCatalog(tenant);
+    const pendingChanges = await markMediaPendingChange(adminClient, tenant.id, 1);
 
-    return NextResponse.json({ success: true, usage });
+    return NextResponse.json({ success: true, usage, pendingChanges });
   } catch (err: any) {
     console.error('[API Media Photos DELETE] Error:', err);
     return NextResponse.json(

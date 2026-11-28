@@ -9,7 +9,7 @@ import {
   isSupportedImageUpload,
   computeMd5Hex,
   recalculateTenantUsage,
-  invalidateAndPurgeTenantCatalog,
+  markMediaPendingChange,
 } from '@/lib/media-manager';
 import { extractImageDimensionsFromBuffer } from '@/lib/image-dimensions';
 import { uploadBufferToR2 } from '@/lib/r2';
@@ -89,11 +89,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Resolver álbum destino
-    let targetAlbum: { id: string; slug: string } | null = null;
+    let targetAlbum: { id: string; slug: string; path?: string | null } | null = null;
     if (requestedAlbumId) {
       const { data: foundAlbum } = await adminClient
         .from('albums')
-        .select('id, slug')
+        .select('id, slug, path')
         .eq('id', requestedAlbumId)
         .eq('tenant_id', tenant.id)
         .maybeSingle();
@@ -104,8 +104,10 @@ export async function POST(request: NextRequest) {
       targetAlbum = foundAlbum;
     } else {
       const rootAlbum = await ensureInternalRootAlbum(adminClient, tenant.id);
-      targetAlbum = { id: rootAlbum.id, slug: rootAlbum.slug };
+      targetAlbum = { id: rootAlbum.id, slug: rootAlbum.slug, path: rootAlbum.path };
     }
+
+    const isCoverUpload = Boolean(targetAlbum.path?.startsWith('_covers'));
 
     const { data: lastPhoto } = await adminClient
       .from('photos')
@@ -139,6 +141,7 @@ export async function POST(request: NextRequest) {
         fileId: driveFileId,
         contentHash: md5,
         extension: ext,
+        isCover: isCoverUpload,
       });
 
       await uploadBufferToR2(r2Key, buffer, mimeType);
@@ -176,12 +179,13 @@ export async function POST(request: NextRequest) {
     }
 
     const usage = await recalculateTenantUsage(adminClient, tenant.id);
-    await invalidateAndPurgeTenantCatalog(tenant);
+    const pendingChanges = await markMediaPendingChange(adminClient, tenant.id, 1);
 
     return NextResponse.json(
       {
         photos: uploadedPhotos,
         usage,
+        pendingChanges,
       },
       { status: 201 }
     );

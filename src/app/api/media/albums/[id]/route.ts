@@ -8,7 +8,7 @@ import {
   collectDescendantAlbumIds,
   cleanupAfterMediaDeletion,
   recalculateTenantUsage,
-  invalidateAndPurgeTenantCatalog,
+  markMediaPendingChange,
 } from '@/lib/media-manager';
 import { fetchAllTenantAlbums, fetchAllTenantPhotos } from '@/lib/catalog-db';
 import { ImageProfiles } from '@/lib/cloudflare-images';
@@ -206,7 +206,7 @@ export async function PATCH(
       await cascadeDescendantPaths(adminClient, tenant.id, album.id, finalPath);
     }
 
-    await invalidateAndPurgeTenantCatalog(tenant);
+    const pendingChanges = await markMediaPendingChange(adminClient, tenant.id, 1);
 
     return NextResponse.json({
       album: {
@@ -216,6 +216,7 @@ export async function PATCH(
           : null,
         isRoot: isRootContainer,
       },
+      pendingChanges,
     });
   } catch (err: any) {
     console.error('[API Media Albums PATCH] Error:', err);
@@ -288,13 +289,14 @@ export async function DELETE(
     });
 
     const usage = await recalculateTenantUsage(adminClient, tenant.id);
-    await invalidateAndPurgeTenantCatalog(tenant);
+    const pendingChanges = await markMediaPendingChange(adminClient, tenant.id, 1);
 
     return NextResponse.json({
       success: true,
       deletedAlbumsCount: albumIds.length,
       deletedPhotosCount: r2KeysToDelete.length,
       usage,
+      pendingChanges,
     });
   } catch (err: any) {
     console.error('[API Media Albums DELETE] Error:', err);

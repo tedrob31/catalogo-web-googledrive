@@ -5,7 +5,7 @@ import {
   getAuthorizedTenantContext,
   ensureInternalRootAlbum,
   buildUniqueSiblingSlug,
-  invalidateAndPurgeTenantCatalog,
+  markMediaPendingChange,
 } from '@/lib/media-manager';
 
 export const dynamic = 'force-dynamic';
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await invalidateAndPurgeTenantCatalog(tenant);
+    const pendingChanges = await markMediaPendingChange(adminClient, tenant.id, 1);
 
     return NextResponse.json(
       {
@@ -104,6 +104,7 @@ export async function POST(request: NextRequest) {
           coverUrl: null,
           isRoot: false,
         },
+        pendingChanges,
       },
       { status: 201 }
     );
