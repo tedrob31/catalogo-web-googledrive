@@ -148,7 +148,7 @@ export default function CoverSelectorModal({
                       loading="lazy"
                       decoding="async"
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 180px"
-                      className="object-cover"
+                      className="object-contain"
                     />
                   </div>
                   <div className="border-t border-shell-line bg-shell-surface p-2">

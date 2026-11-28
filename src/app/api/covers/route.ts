@@ -50,7 +50,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ covers: [], photos: [] });
     }
 
-    const hasCoverAlbums = Boolean(coverAlbums && coverAlbums.length > 0);
     const covers = photos.map((p) => ImgproxyProfiles.cover(p.r2_key));
     const detailed = photos.map((p) => ({
       id: p.id,
@@ -58,8 +57,8 @@ export async function GET(request: NextRequest) {
       name: p.name,
       r2_key: p.r2_key,
       url: ImgproxyProfiles.cover(p.r2_key),
-      // Reutiliza `cover` en carpetas de portadas o `grid` (800px) en catálogo para no crear transformaciones extra en Cloudflare
-      thumbnailUrl: hasCoverAlbums ? ImgproxyProfiles.cover(p.r2_key) : ImgproxyProfiles.grid(p.r2_key),
+      // Siempre reutiliza `grid` (800px) para previsualización en el panel y evitar transformaciones duplicadas de 600px
+      thumbnailUrl: ImgproxyProfiles.grid(p.r2_key),
     }));
 
     return NextResponse.json({ covers, photos: detailed });
