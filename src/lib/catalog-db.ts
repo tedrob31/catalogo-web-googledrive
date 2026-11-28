@@ -333,12 +333,16 @@ async function loadTenantCatalogBase(rawSubdomain: string): Promise<CachedTenant
     }
   }
 
-  // Identificar el álbum contenedor del catálogo (la carpeta principal "CATALOGO" configurada en Paso 2)
-  const mainCatalogAlbum = catalogAlbums.find(
-    (a) =>
-      (integration?.catalog_folder_id && a.drive_folder_id === integration.catalog_folder_id) ||
-      a.parent_id === null
-  );
+  // Identificar el álbum contenedor del catálogo (la carpeta principal configurada en Drive o la raíz interna)
+  const rootCandidates = catalogAlbums.filter((a) => a.parent_id === null);
+  const mainCatalogAlbum =
+    (integration?.catalog_folder_id
+      ? catalogAlbums.find((a) => a.drive_folder_id === integration.catalog_folder_id)
+      : undefined) ||
+    catalogAlbums.find((a) => a.drive_folder_id === 'local_root') ||
+    (rootCandidates.length === 1 && !String(rootCandidates[0].drive_folder_id || '').startsWith('local_')
+      ? rootCandidates[0]
+      : undefined);
 
   // Raíz virtual del catálogo público:
   // Sus fotos son las fotos directas de la carpeta principal

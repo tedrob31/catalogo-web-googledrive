@@ -9,6 +9,8 @@ import DashboardHeader from '@/components/dashboard/DashboardHeader';
 import DashboardSidebar from '@/components/dashboard/DashboardSidebar';
 import DashboardStatusStrip from '@/components/dashboard/DashboardStatusStrip';
 import DriveTab, { AlbumItem } from '@/components/dashboard/DriveTab';
+import MediaSourceSwitcher from '@/components/dashboard/MediaSourceSwitcher';
+import WebMediaTab, { WebMediaUsage } from '@/components/dashboard/WebMediaTab';
 import DesignTab from '@/components/dashboard/DesignTab';
 import EffectsTab from '@/components/dashboard/EffectsTab';
 import BrandingTab from '@/components/dashboard/BrandingTab';
@@ -151,6 +153,8 @@ export default function TenantDashboard() {
   // Logs
   const [logs, setLogs] = useState<any[]>([]);
   const [disconnectingDrive, setDisconnectingDrive] = useState(false);
+  const [switchingSource, setSwitchingSource] = useState(false);
+  const [quickUploadSignal, setQuickUploadSignal] = useState(0);
 
   // Modal de selección de portadas
   const [coverModal, setCoverModal] = useState<{
@@ -615,6 +619,140 @@ export default function TenantDashboard() {
     }
   }
 
+  // Recarga liviana de álbumes y portadas sin reiniciar la vista activa (usada tras editar en Gestor Web)
+  const refreshMediaMetadata = useCallback(async () => {
+    if (!tenant?.id) return;
+    try {
+      let photosMap = new Map<string, any>();
+      const res = await fetch('/api/covers');
+      const data = await res.json();
+      if (data.covers) setAvailableCovers(data.covers);
+      if (data.photos) {
+        setDetailedPhotos(data.photos);
+        data.photos.forEach((p: any) => {
+          photosMap.set(p.id, p);
+          photosMap.set(p.r2_key, p);
+        });
+      }
+
+      const { data: dbAlbums } = await supabase
+        .from('albums')
+        .select('id, name, slug, path, parent_id, cover_photo_r2_key, photos(id, r2_key, name)')
+        .eq('tenant_id', tenant.id)
+        .not('path', 'like', '_covers%')
+        .order('order_index');
+
+      if (dbAlbums) {
+        const mappedAlbums: AlbumItem[] = dbAlbums.map((a: any) => {
+          const albumPhotos = a.photos || [];
+          const firstP = albumPhotos[0];
+          const matchFirst = firstP ? photosMap.get(firstP.id) || photosMap.get(firstP.r2_key) : null;
+          const matchCover = a.cover_photo_r2_key ? photosMap.get(a.cover_photo_r2_key) : null;
+
+          return {
+            id: a.id,
+            name: a.name,
+            slug: a.slug,
+            path: a.path,
+            parent_id: a.parent_id,
+            photosCount: albumPhotos.length,
+            firstPhotoThumb: matchFirst?.thumbnailUrl || matchFirst?.url || undefined,
+            coverPhotoUrl: matchCover?.url || matchCover?.thumbnailUrl || undefined,
+            cover_photo_r2_key: a.cover_photo_r2_key,
+          };
+        });
+        setAlbums(mappedAlbums);
+        setTenantAlbums(
+          dbAlbums.map((a) => ({ id: a.id, name: a.name, photos: [], subAlbums: [] }))
+        );
+        setTenantAlbumUrls(dbAlbums.map((a) => a.path || a.slug));
+      }
+    } catch (err) {
+      console.error('Error refrescando metadatos de media:', err);
+    }
+  }, [tenant?.id, supabase]);
+
+  const handleUsageUpdate = useCallback((usage: WebMediaUsage) => {
+    setTenant((prev: any) =>
+      prev
+        ? {
+            ...prev,
+            current_photos_count: usage.photosCount,
+            current_storage_bytes: usage.storageBytes,
+          }
+        : prev
+    );
+  }, []);
+
+  async function executeSourceChange(targetSource: 'drive' | 'internal', clearCatalogFirst = false) {
+    setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+    setSwitchingSource(true);
+    try {
+      const res = await fetch('/api/media/source', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetSource, clearCatalogFirst }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        pushToast('error', data.error || 'No se pudo cambiar la fuente.');
+        return;
+      }
+      pushToast('ok', data.message || 'Fuente actualizada.');
+      await loadDashboardData();
+    } catch {
+      pushToast('error', 'Error de conexión al cambiar la fuente.');
+    } finally {
+      setSwitchingSource(false);
+    }
+  }
+
+  function handleSelectMediaSource(target: 'drive' | 'internal') {
+    const currentSource: 'drive' | 'internal' = tenant?.media_source === 'internal' ? 'internal' : 'drive';
+    if (target === currentSource || switchingSource) return;
+
+    const totalPhotosCount = albums.reduce((n, a) => n + (a.photosCount || 0), 0);
+    const nonRootAlbumsCount = albums.filter((a) => a.parent_id !== null).length;
+
+    if (target === 'internal') {
+      setConfirmDialog({
+        isOpen: true,
+        title: 'Activar Gestor Web Interno',
+        message:
+          totalPhotosCount > 0 || nonRootAlbumsCount > 0
+            ? 'Tus carpetas y fotos actuales se conservarán intactas. A partir de ahora podrás crear carpetas, arrastrar o subir fotos, reemplazar y eliminar directo desde este panel.'
+            : 'Activarás el Gestor Web para crear carpetas y subir fotos directo desde tu PC o celular sin usar Google Drive.',
+        confirmLabel: 'Activar Gestor Web',
+        tone: 'accent',
+        onConfirm: () => executeSourceChange('internal', false),
+      });
+      return;
+    }
+
+    // Caso internal -> drive
+    const hasContent = totalPhotosCount > 0 || nonRootAlbumsCount > 0;
+    if (hasContent) {
+      setConfirmDialog({
+        isOpen: true,
+        title: 'Cambio a Google Drive bloqueado',
+        message: `Tu Gestor Web tiene ${totalPhotosCount} foto(s) y ${nonRootAlbumsCount} carpeta(s). Google Drive solo funciona en modo lectura y no permite migrar archivos desde la web.\n\nPara cambiar a Google Drive debes vaciar primero tu catálogo web (esto eliminará las fotos actuales de R2).`,
+        confirmLabel: 'Vaciar Gestor Web y usar Drive',
+        tone: 'danger',
+        onConfirm: () => executeSourceChange('drive', true),
+      });
+      return;
+    }
+
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Cambiar a Google Drive',
+      message: 'Tu catálogo web está vacío. Cambiarás la fuente a Google Drive para sincronizar tus carpetas desde Google.',
+      confirmLabel: 'Usar Google Drive',
+      tone: 'accent',
+      onConfirm: () => executeSourceChange('drive', false),
+    });
+  }
+
   // Detección precisa de cambios por cada pestaña para habilitar botones y enviar solo lo modificado
   const hasBrandingChanges = useMemo(() => {
     if (!savedConfig) return false;
@@ -965,6 +1103,11 @@ export default function TenantDashboard() {
     );
   }
 
+  const mediaSource: 'drive' | 'internal' = tenant?.media_source === 'internal' ? 'internal' : 'drive';
+  const totalPhotosCount = albums.reduce((n, a) => n + (a.photosCount || 0), 0);
+  const nonRootAlbumsCount = albums.filter((a) => a.parent_id !== null).length;
+  const hasInternalContent = mediaSource === 'internal' && (totalPhotosCount > 0 || nonRootAlbumsCount > 0);
+
   return (
     <div
       className={`min-h-screen bg-shell-bg text-shell-ink flex flex-col font-sans ${
@@ -977,6 +1120,7 @@ export default function TenantDashboard() {
         onTabChange={setActiveTab}
         tenantName={tenant?.name || 'Mi tienda'}
         tenantHost={tenant?.subdomain ? `${tenant.subdomain}.${baseDomain}` : baseDomain}
+        mediaSource={mediaSource}
         driveConnected={integration ? Boolean(integration.is_connected) : null}
         badge={<>{plan?.name || 'Plan'} · {albums.length} álbumes</>}
         open={navOpen}
@@ -997,15 +1141,22 @@ export default function TenantDashboard() {
       <main className="w-full flex-1">
         {/* 2. Franja de estado: la acción del día a día queda siempre a la vista */}
         <DashboardStatusStrip
+          mediaSource={mediaSource}
           driveConnected={integration ? Boolean(integration.is_connected) : null}
           syncing={syncing}
           onSyncNow={handleSyncNow}
+          onQuickUpload={() => {
+            setActiveTab('drive');
+            setQuickUploadSignal((n) => n + 1);
+          }}
           onCancelSync={handleCancelSync}
           cancellingSync={cancellingSync}
           syncProgress={syncProgress}
           lastSyncAt={integration?.last_synced_at ?? null}
-          photosCount={albums.reduce((n, a) => n + (a.photosCount || 0), 0)}
+          photosCount={totalPhotosCount}
           photosLimit={plan?.max_photos ?? null}
+          storageBytes={Number(tenant?.current_storage_bytes) || 0}
+          storageLimitMb={plan?.max_storage_mb ?? null}
           albumsCount={albums.length}
           onOpenNav={() => setNavOpen(true)}
           theme={shellTheme}
@@ -1018,32 +1169,49 @@ export default function TenantDashboard() {
 
         {/* 4. Contenido Modular de Cada Pestaña */}
         {activeTab === 'drive' && (
-          <DriveTab
-            integration={integration}
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            searchingFolders={searchingFolders}
-            folders={folders}
-            selectedCatalogFolder={selectedCatalogFolder}
-            setSelectedCatalogFolder={setSelectedCatalogFolder}
-            selectedCoverFolder={selectedCoverFolder}
-            setSelectedCoverFolder={setSelectedCoverFolder}
-            savingFolders={savingFolders}
-            onSearchFolders={handleSearchFolders}
-            onSaveFolders={handleSaveFolders}
-            albums={albums}
-            folderCovers={configForm.folder_covers}
-            savedFolderCovers={savedFolderCovers}
-            hasPendingChanges={hasCoverChanges}
-            pendingCount={pendingCoverCount}
-            onSaveCoverChanges={handleSaveCoverChanges}
-            onDiscardCoverChanges={handleDiscardCoverChanges}
-            onResetCover={handleResetCover}
-            savingCovers={savingCovers}
-            onOpenCoverSelector={handleOpenCoverSelector}
-            onDisconnectDrive={handleDisconnectDrive}
-            disconnectingDrive={disconnectingDrive}
-          />
+          <div>
+            <MediaSourceSwitcher
+              currentSource={mediaSource}
+              switching={switchingSource}
+              hasInternalContent={hasInternalContent}
+              onSelectSource={handleSelectMediaSource}
+            />
+            {mediaSource === 'internal' ? (
+              <WebMediaTab
+                onNotify={pushToast}
+                onCatalogChanged={refreshMediaMetadata}
+                onUsageUpdate={handleUsageUpdate}
+                quickUploadSignal={quickUploadSignal}
+              />
+            ) : (
+              <DriveTab
+                integration={integration}
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                searchingFolders={searchingFolders}
+                folders={folders}
+                selectedCatalogFolder={selectedCatalogFolder}
+                setSelectedCatalogFolder={setSelectedCatalogFolder}
+                selectedCoverFolder={selectedCoverFolder}
+                setSelectedCoverFolder={setSelectedCoverFolder}
+                savingFolders={savingFolders}
+                onSearchFolders={handleSearchFolders}
+                onSaveFolders={handleSaveFolders}
+                albums={albums}
+                folderCovers={configForm.folder_covers}
+                savedFolderCovers={savedFolderCovers}
+                hasPendingChanges={hasCoverChanges}
+                pendingCount={pendingCoverCount}
+                onSaveCoverChanges={handleSaveCoverChanges}
+                onDiscardCoverChanges={handleDiscardCoverChanges}
+                onResetCover={handleResetCover}
+                savingCovers={savingCovers}
+                onOpenCoverSelector={handleOpenCoverSelector}
+                onDisconnectDrive={handleDisconnectDrive}
+                disconnectingDrive={disconnectingDrive}
+              />
+            )}
+          </div>
         )}
 
         {activeTab === 'design' && (

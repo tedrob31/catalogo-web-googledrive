@@ -36,11 +36,14 @@ const GROUPS: { label: string; items: NavEntry[] }[] = [
   },
 ];
 
+export type MediaSource = 'drive' | 'internal';
+
 interface Props {
   activeTab: DashboardTab;
   onTabChange: (tab: DashboardTab) => void;
   tenantName: string;
   tenantHost: string;
+  mediaSource?: MediaSource;
   driveConnected: boolean | null;
   badge?: ReactNode;
   /** En pantallas chicas el rail es un cajón: abierto o cerrado. */
@@ -65,6 +68,7 @@ export default function DashboardSidebar({
   onTabChange,
   tenantName,
   tenantHost,
+  mediaSource = 'drive',
   driveConnected,
   badge,
   open,
@@ -146,12 +150,18 @@ export default function DashboardSidebar({
               </div>
               {group.items.map((item) => {
                 const current = item.key === activeTab;
+                const displayLabel =
+                  item.key === 'drive'
+                    ? mediaSource === 'internal'
+                      ? 'Gestor Web'
+                      : 'Google Drive'
+                    : item.label;
                 return (
                   <button
                     key={item.key}
                     onClick={() => select(item.key)}
                     aria-current={current ? 'page' : undefined}
-                    title={collapsed ? item.label : undefined}
+                    title={collapsed ? displayLabel : undefined}
                     className={`flex w-full items-center gap-2 rounded-md px-2 py-[7px] text-left text-[13px] transition-colors cursor-pointer ${
                       current
                         ? 'bg-shell-raised font-semibold text-shell-ink'
@@ -164,8 +174,18 @@ export default function DashboardSidebar({
                         current ? 'bg-shell-accent' : 'bg-transparent'
                       }`}
                     />
-                    <span className={`truncate ${collapsed ? 'lg:sr-only' : ''}`}>{item.label}</span>
-                    {item.key === 'drive' && driveConnected !== null && (
+                    <span className={`truncate ${collapsed ? 'lg:sr-only' : ''}`}>{displayLabel}</span>
+                    {item.key === 'drive' && mediaSource === 'internal' && (
+                      <span
+                        className={`ml-auto shrink-0 text-[10px] font-semibold tracking-[0.02em] ${
+                          collapsed ? 'lg:sr-only' : ''
+                        }`}
+                        style={{ color: 'var(--color-shell-accent)' }}
+                      >
+                        activo
+                      </span>
+                    )}
+                    {item.key === 'drive' && mediaSource === 'drive' && driveConnected !== null && (
                       <span
                         className={`ml-auto shrink-0 text-[10px] font-semibold tracking-[0.02em] ${
                           collapsed ? 'lg:sr-only' : ''

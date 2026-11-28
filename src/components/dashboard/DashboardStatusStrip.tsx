@@ -1,9 +1,11 @@
 'use client';
 
 interface Props {
+  mediaSource?: 'drive' | 'internal';
   driveConnected: boolean | null;
   syncing: boolean;
   onSyncNow: () => void;
+  onQuickUpload?: () => void;
   onCancelSync?: () => void;
   cancellingSync?: boolean;
   syncProgress?: { processed: number; total: number; albums: number } | null;
@@ -11,6 +13,8 @@ interface Props {
   photosCount?: number;
   /** Cupo de fotos del plan contratado. Sin esto no se ve cuánto margen queda. */
   photosLimit?: number | null;
+  storageBytes?: number;
+  storageLimitMb?: number | null;
   albumsCount?: number;
   onOpenNav: () => void;
   theme: 'dark' | 'light';
@@ -38,25 +42,31 @@ function relativeTime(iso?: string | null): string {
  * pantallas chicas la navegación era inalcanzable.
  */
 export default function DashboardStatusStrip({
+  mediaSource = 'drive',
   driveConnected,
   syncing,
   onSyncNow,
+  onQuickUpload,
   onCancelSync,
   cancellingSync = false,
   syncProgress,
   lastSyncAt,
   photosCount,
   photosLimit,
+  storageBytes,
+  storageLimitMb,
   albumsCount,
   onOpenNav,
   theme,
   onToggleTheme,
 }: Props) {
+  const isInternal = mediaSource === 'internal';
   const connected = driveConnected === true;
   const photosPercent =
     typeof photosCount === 'number' && typeof photosLimit === 'number' && photosLimit > 0
       ? Math.round((photosCount / photosLimit) * 100)
       : 0;
+  const storageMb = typeof storageBytes === 'number' ? Math.round((storageBytes / (1024 * 1024)) * 10) / 10 : null;
 
   return (
     <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-shell-line bg-shell-surface/95 px-3 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-shell-surface/80 sm:px-5">
@@ -72,24 +82,40 @@ export default function DashboardStatusStrip({
       </button>
 
       <span className="hidden text-[10px] font-bold uppercase tracking-[0.1em] text-shell-muted sm:block">
-        Drive
+        {isInternal ? 'Gestor Web' : 'Drive'}
       </span>
 
       <span className="flex items-baseline gap-1.5 text-[13px]">
         <b
           className="font-semibold"
-          style={{ color: connected ? 'var(--color-shell-accent)' : 'var(--color-shell-warn)' }}
+          style={{
+            color:
+              isInternal || connected ? 'var(--color-shell-accent)' : 'var(--color-shell-warn)',
+          }}
         >
-          {driveConnected === null ? 'verificando' : connected ? 'Conectado' : 'Sin conectar'}
+          {isInternal
+            ? 'Activo'
+            : driveConnected === null
+              ? 'verificando'
+              : connected
+                ? 'Conectado'
+                : 'Sin conectar'}
         </b>
       </span>
 
-      {connected && (
+      {(isInternal || connected) && (
         <>
-          <span className="hidden items-baseline gap-1.5 text-[13px] sm:flex">
-            <span className="text-[11.5px] text-shell-muted">sync</span>
-            <b className="font-semibold text-shell-ink">{relativeTime(lastSyncAt)}</b>
-          </span>
+          {isInternal ? (
+            <span className="hidden items-baseline gap-1.5 text-[13px] sm:flex">
+              <span className="text-[11.5px] text-shell-muted">publicación</span>
+              <b className="font-semibold text-shell-ink">instantánea</b>
+            </span>
+          ) : (
+            <span className="hidden items-baseline gap-1.5 text-[13px] sm:flex">
+              <span className="text-[11.5px] text-shell-muted">sync</span>
+              <b className="font-semibold text-shell-ink">{relativeTime(lastSyncAt)}</b>
+            </span>
+          )}
           {typeof photosCount === 'number' && (
             <span className="hidden items-center gap-1.5 text-[13px] md:flex">
               <span className="text-[11.5px] text-shell-muted">fotos</span>
@@ -107,6 +133,15 @@ export default function DashboardStatusStrip({
                     />
                   </span>
                 </>
+              )}
+            </span>
+          )}
+          {isInternal && storageMb !== null && (
+            <span className="hidden items-baseline gap-1 text-[12.5px] lg:flex">
+              <span className="text-[11.5px] text-shell-muted">espacio</span>
+              <b className="font-semibold tabular-nums text-shell-ink">{storageMb} MB</b>
+              {typeof storageLimitMb === 'number' && storageLimitMb > 0 && (
+                <span className="tabular-nums text-shell-muted">/ {storageLimitMb} MB</span>
               )}
             </span>
           )}
@@ -149,7 +184,7 @@ export default function DashboardStatusStrip({
           )}
         </button>
 
-        {syncing && onCancelSync && (
+        {!isInternal && syncing && onCancelSync && (
           <button
             type="button"
             onClick={onCancelSync}
@@ -160,18 +195,28 @@ export default function DashboardStatusStrip({
           </button>
         )}
 
-        <button
-          onClick={onSyncNow}
-          disabled={syncing || !connected}
-          title={connected ? undefined : 'Conectá Google Drive para sincronizar'}
-          className="flex cursor-pointer items-center gap-1.5 rounded-md border border-shell-accent bg-shell-accent px-3 py-[6px] text-[12.5px] font-semibold text-shell-accent-ink transition disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {syncing
-            ? syncProgress && syncProgress.processed > 0
-              ? `Sincronizando (${syncProgress.processed})…`
-              : 'Sincronizando…'
-            : 'Sincronizar'}
-        </button>
+        {isInternal ? (
+          <button
+            type="button"
+            onClick={onQuickUpload}
+            className="flex cursor-pointer items-center gap-1.5 rounded-md border border-shell-accent bg-shell-accent px-3 py-[6px] text-[12.5px] font-semibold text-shell-accent-ink transition hover:opacity-90"
+          >
+            + Subir fotos
+          </button>
+        ) : (
+          <button
+            onClick={onSyncNow}
+            disabled={syncing || !connected}
+            title={connected ? undefined : 'Conectá Google Drive para sincronizar'}
+            className="flex cursor-pointer items-center gap-1.5 rounded-md border border-shell-accent bg-shell-accent px-3 py-[6px] text-[12.5px] font-semibold text-shell-accent-ink transition disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {syncing
+              ? syncProgress && syncProgress.processed > 0
+                ? `Sincronizando (${syncProgress.processed})…`
+                : 'Sincronizando…'
+              : 'Sincronizar'}
+          </button>
+        )}
       </div>
     </div>
   );

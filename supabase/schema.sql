@@ -163,7 +163,8 @@ create table public.tenants (
   subscription_ends_at timestamp with time zone,
   created_at timestamp with time zone default now() not null,
   updated_at timestamp with time zone default now() not null,
-  custom_domain_enabled boolean default false
+  custom_domain_enabled boolean default false,
+  media_source text default 'drive'::text not null
 );
 
 alter table public.albums add constraint albums_pkey PRIMARY KEY (id);
@@ -197,6 +198,7 @@ alter table public.tenants add constraint tenants_custom_domain_key UNIQUE (cust
 alter table public.tenants add constraint tenants_subdomain_key UNIQUE (subdomain);
 alter table public.tenants add constraint tenants_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES subscription_plans(id) ON DELETE SET NULL;
 alter table public.tenants add constraint subdomain_format CHECK ((subdomain ~* '^[a-z0-9-]+$'::text));
+alter table public.tenants add constraint tenants_media_source_check CHECK ((media_source = ANY (ARRAY['drive'::text, 'internal'::text])));
 alter table public.tenants add constraint tenants_status_check CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text, 'trial'::text])));
 
 CREATE INDEX idx_albums_tenant_parent ON public.albums USING btree (tenant_id, parent_id);

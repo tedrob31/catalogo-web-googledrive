@@ -25,12 +25,26 @@ export async function POST(request: NextRequest) {
     // Obtener tenant del usuario
     const { data: membership } = await supabase
       .from('tenant_users')
-      .select('tenant_id, role, tenants ( name, subdomain, status )')
+      .select('tenant_id, role, tenants ( name, subdomain, status, media_source )')
       .eq('user_id', user.id)
       .single();
 
     if (!membership || !['owner', 'admin', 'superadmin'].includes(membership.role)) {
       return NextResponse.json({ error: 'No tienes permisos de sincronización' }, { status: 403 });
+    }
+
+    const tenantInfo = Array.isArray(membership.tenants)
+      ? membership.tenants[0]
+      : (membership.tenants as any);
+
+    if (tenantInfo?.media_source === 'internal') {
+      return NextResponse.json(
+        {
+          error:
+            'Tu tienda utiliza el Gestor Web Interno. Cada cambio se publica al instante y no requiere sincronización con Google Drive.',
+        },
+        { status: 400 }
+      );
     }
 
     const tenantId = membership.tenant_id;

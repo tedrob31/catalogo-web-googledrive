@@ -440,6 +440,7 @@ export type Database = {
           custom_domain: string | null
           custom_domain_enabled: boolean
           id: string
+          media_source: string
           name: string
           plan_id: string | null
           status: string
@@ -454,6 +455,7 @@ export type Database = {
           custom_domain?: string | null
           custom_domain_enabled?: boolean
           id?: string
+          media_source?: string
           name: string
           plan_id?: string | null
           status?: string
@@ -468,6 +470,7 @@ export type Database = {
           custom_domain?: string | null
           custom_domain_enabled?: boolean
           id?: string
+          media_source?: string
           name?: string
           plan_id?: string | null
           status?: string

@@ -1,0 +1,101 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import MediaSourceSwitcher from '@/components/dashboard/MediaSourceSwitcher';
+import DashboardStatusStrip from '@/components/dashboard/DashboardStatusStrip';
+import {
+  buildUniqueSiblingSlug,
+  buildImmutableR2PhotoKey,
+  getImageExtensionFromMimeAndName,
+  isSupportedImageUpload,
+} from '@/lib/media-utils';
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('MediaSourceSwitcher', () => {
+  it('muestra Drive bloqueado cuando el Gestor Web tiene contenido', () => {
+    const onSelect = vi.fn();
+    render(
+      <MediaSourceSwitcher
+        currentSource="internal"
+        switching={false}
+        hasInternalContent={true}
+        onSelectSource={onSelect}
+      />
+    );
+
+    expect(screen.getByText('Bloqueado')).toBeTruthy();
+    expect(screen.getByText('Activa')).toBeTruthy();
+    fireEvent.click(screen.getByText('Google Drive'));
+    expect(onSelect).toHaveBeenCalledWith('drive');
+  });
+
+  it('permite cambiar de Drive a Gestor Web cuando Drive está activo', () => {
+    const onSelect = vi.fn();
+    render(
+      <MediaSourceSwitcher
+        currentSource="drive"
+        switching={false}
+        hasInternalContent={false}
+        onSelectSource={onSelect}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Gestor Web'));
+    expect(onSelect).toHaveBeenCalledWith('internal');
+  });
+});
+
+describe('DashboardStatusStrip en modo Gestor Web', () => {
+  it('muestra estado Activo y el botón + Subir fotos en lugar de Sincronizar', () => {
+    const onQuickUpload = vi.fn();
+    render(
+      <DashboardStatusStrip
+        mediaSource="internal"
+        driveConnected={false}
+        syncing={false}
+        onSyncNow={vi.fn()}
+        onQuickUpload={onQuickUpload}
+        photosCount={24}
+        photosLimit={500}
+        storageBytes={12 * 1024 * 1024}
+        storageLimitMb={1024}
+        albumsCount={3}
+        onOpenNav={vi.fn()}
+        theme="dark"
+        onToggleTheme={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Activo')).toBeTruthy();
+    expect(screen.getByText('12 MB')).toBeTruthy();
+    const uploadBtn = screen.getByRole('button', { name: /\+ Subir fotos/i });
+    fireEvent.click(uploadBtn);
+    expect(onQuickUpload).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /^Sincronizar$/i })).toBeNull();
+  });
+});
+
+describe('media-utils', () => {
+  it('genera slugs únicos entre carpetas hermanas y claves inmutables R2 por hash', () => {
+    const existing = new Set(['polos', 'polos-2']);
+    expect(buildUniqueSiblingSlug('Polos', existing)).toBe('polos-3');
+    expect(buildUniqueSiblingSlug('Pantalón Niño', existing)).toBe('pantalon-nino');
+
+    const key = buildImmutableR2PhotoKey({
+      tenantId: 'tenant-123',
+      albumSlug: 'Polos Oversize',
+      photoName: 'Camisa Verano.JPG',
+      fileId: 'local_abcdef123456',
+      contentHash: '9f86d081884c7d659a2feaa0c55ad015',
+      extension: 'jpg',
+    });
+    expect(key).toBe(
+      'tenants/tenant-123/albums/polos-oversize/camisa-verano-local_abcdef-9f86d081884c.jpg'
+    );
+    expect(getImageExtensionFromMimeAndName('image/webp', 'foto.png')).toBe('webp');
+    expect(isSupportedImageUpload('image/jpeg', 'foto.jpg')).toBe(true);
+    expect(isSupportedImageUpload('application/pdf', 'doc.pdf')).toBe(false);
+  });
+});

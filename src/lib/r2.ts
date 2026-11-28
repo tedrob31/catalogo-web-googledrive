@@ -116,6 +116,38 @@ export async function deleteObjectFromR2(key: string): Promise<void> {
 }
 
 /**
+ * Elimina múltiples objetos de R2 en lotes de hasta 1000 claves.
+ */
+export async function deleteObjectsFromR2(keys: string[]): Promise<number> {
+  const uniqueKeys = Array.from(new Set(keys.filter((k) => typeof k === 'string' && k.length > 0)));
+  if (uniqueKeys.length === 0) return 0;
+
+  const client = getR2Client();
+  const bucket = getR2BucketName();
+  let deleted = 0;
+
+  for (let i = 0; i < uniqueKeys.length; i += 1000) {
+    const chunk = uniqueKeys.slice(i, i + 1000);
+    try {
+      await client.send(
+        new DeleteObjectsCommand({
+          Bucket: bucket,
+          Delete: {
+            Objects: chunk.map((Key) => ({ Key })),
+            Quiet: true,
+          },
+        })
+      );
+      deleted += chunk.length;
+    } catch (error) {
+      console.error(`[R2 Bulk Delete Error] Lote ${i}:`, error);
+    }
+  }
+
+  return deleted;
+}
+
+/**
  * Elimina todos los objetos de un inquilino en Cloudflare R2 recursivamente (limpieza total de fotos y portadas)
  */
 export async function deleteTenantPrefixFromR2(tenantId: string): Promise<number> {
