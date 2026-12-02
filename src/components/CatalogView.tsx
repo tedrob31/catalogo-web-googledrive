@@ -55,7 +55,22 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
     const [activePath, setActivePath] = useState<Album[]>(initialPath || (rootAlbum ? [rootAlbum] : []));
     const [searchQuery, setSearchQuery] = useState('');
     const [lightboxPhotoIndex, setLightboxPhotoIndex] = useState<number>(-1);
+    const [downloadStatus, setDownloadStatus] = useState<'idle' | 'downloading' | 'done'>('idle');
+    const downloadingRef = useRef(false);
+    const downloadResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [measuredWideIds, setMeasuredWideIds] = useState<Record<string, true>>({});
+
+    useEffect(() => {
+        return () => {
+            if (downloadResetTimerRef.current) clearTimeout(downloadResetTimerRef.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (lightboxPhotoIndex < 0 && !downloadingRef.current) {
+            setDownloadStatus('idle');
+        }
+    }, [lightboxPhotoIndex]);
     const handleWideDetected = useCallback((photoId: string) => {
         setMeasuredWideIds((prev) => (prev[photoId] ? prev : { ...prev, [photoId]: true }));
     }, []);
@@ -780,10 +795,83 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
                 })}
                 plugins={plugins}
                 zoom={{ maxZoomPixelRatio: 3 }}
+                labels={{
+                    Download:
+                        downloadStatus === 'downloading'
+                            ? 'Descargando imagen...'
+                            : downloadStatus === 'done'
+                              ? 'Imagen descargada'
+                              : 'Descargar imagen',
+                }}
+                render={
+                    config.allowPhotoDownload
+                        ? {
+                              iconDownload: () => {
+                                  if (downloadStatus === 'downloading') {
+                                      return (
+                                          <span
+                                              className="relative inline-flex h-7 w-7 items-center justify-center"
+                                              aria-hidden="true"
+                                          >
+                                              <span className="absolute inset-0 rounded-full border-2 border-white/25 border-t-white animate-spin" />
+                                              <svg
+                                                  className="h-3.5 w-3.5 text-white animate-pulse"
+                                                  viewBox="0 0 24 24"
+                                                  fill="currentColor"
+                                              >
+                                                  <path d="M18 15v3H6v-3H4v3c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-3h-2zm-1-4-1.41-1.41L13 12.17V4h-2v8.17L8.41 9.59 7 11l5 5 5-5z" />
+                                              </svg>
+                                          </span>
+                                      );
+                                  }
+                                  if (downloadStatus === 'done') {
+                                      return (
+                                          <span
+                                              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400"
+                                              aria-hidden="true"
+                                          >
+                                              <svg
+                                                  className="h-4 w-4"
+                                                  viewBox="0 0 24 24"
+                                                  fill="none"
+                                                  stroke="currentColor"
+                                                  strokeWidth="2.5"
+                                                  strokeLinecap="round"
+                                                  strokeLinejoin="round"
+                                              >
+                                                  <polyline points="20 6 9 17 4 12" />
+                                              </svg>
+                                          </span>
+                                      );
+                                  }
+                                  return (
+                                      <svg
+                                          className="yarl__icon"
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          viewBox="0 0 24 24"
+                                          width="24"
+                                          height="24"
+                                          fill="currentColor"
+                                          aria-hidden="true"
+                                      >
+                                          <path d="M18 15v3H6v-3H4v3c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-3h-2zm-1-4-1.41-1.41L13 12.17V4h-2v8.17L8.41 9.59 7 11l5 5 5-5z" />
+                                      </svg>
+                                  );
+                              },
+                          }
+                        : undefined
+                }
                 download={
                     config.allowPhotoDownload
                         ? {
                               download: async ({ slide, saveAs }) => {
+                                  if (downloadingRef.current) return;
+                                  downloadingRef.current = true;
+                                  if (downloadResetTimerRef.current) {
+                                      clearTimeout(downloadResetTimerRef.current);
+                                  }
+                                  setDownloadStatus('downloading');
+
                                   const rawUrl =
                                       (typeof slide.download === 'object' ? slide.download.url : slide.src) || '';
                                   const rawFilename =
@@ -791,15 +879,15 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
                                       'foto.jpg';
                                   const baseName = rawFilename.replace(/\.[a-zA-Z0-9]{3,4}$/, '');
                                   const cleanFilename = `${baseName.replace(/[/\\?%*:|"<>]/g, '_')}.jpg`;
-                                  const downloadEndpoint = `/api/download?url=${encodeURIComponent(rawUrl)}&filename=${encodeURIComponent(cleanFilename)}`;
+                                  const downloadEndpoint = `/api/download/?url=${encodeURIComponent(rawUrl)}&filename=${encodeURIComponent(cleanFilename)}`;
 
                                   try {
-                                      // 1. Descarga vía endpoint mismo origen (CORS-free) y saveAs directo
+                                      // 1. Descarga vía endpoint mismo origen (CORS-free, sin 308) y saveAs directo
                                       const res = await fetch(downloadEndpoint);
                                       if (!res.ok) throw new Error(`HTTP ${res.status}`);
                                       const blob = await res.blob();
                                       saveAs(blob, cleanFilename);
-                                  } catch (err) {
+                                  } catch {
                                       // 2. Fallback nativo: clic automático a endpoint con Content-Disposition: attachment
                                       const link = document.createElement('a');
                                       link.href = downloadEndpoint;
@@ -807,6 +895,12 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
                                       document.body.appendChild(link);
                                       link.click();
                                       document.body.removeChild(link);
+                                  } finally {
+                                      downloadingRef.current = false;
+                                      setDownloadStatus('done');
+                                      downloadResetTimerRef.current = setTimeout(() => {
+                                          setDownloadStatus('idle');
+                                      }, 1600);
                                   }
                               },
                           }
