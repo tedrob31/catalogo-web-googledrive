@@ -3,6 +3,7 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import MediaSourceSwitcher from '@/components/dashboard/MediaSourceSwitcher';
 import DashboardStatusStrip from '@/components/dashboard/DashboardStatusStrip';
 import WebMediaTab from '@/components/dashboard/WebMediaTab';
+import BrandingTab from '@/components/dashboard/BrandingTab';
 import {
   buildUniqueSiblingSlug,
   buildImmutableR2PhotoKey,
@@ -199,6 +200,65 @@ describe('WebMediaTab reordenamiento de carpetas y subcarpetas', () => {
         orderedIds: ['alb-b', 'alb-a'],
       });
     });
+
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('BrandingTab validación interactiva de subdominio', () => {
+  it('verifica disponibilidad tras dejar de escribir y bloquea guardar si ya está ocupado', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/config/check-subdomain/?subdomain=ocupado')) {
+        return new Response(
+          JSON.stringify({
+            available: false,
+            subdomain: 'ocupado',
+            reason: 'Este subdominio ya está ocupado por otra tienda.',
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ available: true, subdomain: 'libre' }), { status: 200 });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const baseConfig = {
+      name: 'Mi Tienda',
+      subdomain: 'ocupado',
+      title: 'Mi Tienda',
+      subtitle: '',
+      whatsapp: '',
+      logo_url: '',
+      favicon_url: '',
+      og_image: '',
+      force_global_og_image: false,
+      social_links: { instagram: '', facebook: '', tiktok: '' },
+      custom_domain: '',
+      custom_domain_enabled: false,
+      redirect_to_custom_domain: false,
+    };
+
+    render(
+      <BrandingTab
+        configForm={baseConfig}
+        setConfigForm={vi.fn()}
+        baseDomain="c4talogo.com"
+        savedSubdomain="clientitos"
+        savingConfig={false}
+        onSaveConfig={vi.fn()}
+        onOpenMediaSelector={vi.fn()}
+        hasChanges={true}
+      />
+    );
+
+    expect(
+      await screen.findByText('Este subdominio ya está ocupado por otra tienda.')
+    ).toBeTruthy();
+
+    const saveBtn = screen.getByRole('button', { name: /Guardar marca y SEO/i }) as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
 
     vi.unstubAllGlobals();
   });

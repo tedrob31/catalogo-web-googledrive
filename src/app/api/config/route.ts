@@ -8,6 +8,7 @@ import {
   removeCustomHostnameFromCloudflare,
 } from '@/lib/cloudflare';
 import { invalidateTenantCatalogCache } from '@/lib/catalog-db';
+import { normalizeSubdomainInput, validateSubdomainFormat } from '@/lib/subdomain-validation';
 import { Database } from '@/types/database.types';
 
 type TenantConfigUpdate = Database['public']['Tables']['tenant_configs']['Update'];
@@ -130,17 +131,11 @@ export async function POST(request: NextRequest) {
     // 2. Si se solicitó cambio de subdominio o nombre comercial, validar y actualizar tenants
     let activeSubdomain = tenantInfo?.subdomain || '';
     if (body.subdomain !== undefined && body.subdomain !== null) {
-      const cleanSub = String(body.subdomain).toLowerCase().trim().replace(/[^a-z0-9-]/g, '');
-      const reserved = ['app', 'api', 'www', 'admin', 'dashboard', 'cdn', 'static', 'mail', 'superadmin'];
-      if (reserved.includes(cleanSub)) {
+      const cleanSub = normalizeSubdomainInput(String(body.subdomain));
+      const formatCheck = validateSubdomainFormat(cleanSub);
+      if (!formatCheck.valid) {
         return NextResponse.json(
-          { error: `El subdominio "${cleanSub}" está reservado por el sistema. Por favor elige otro.` },
-          { status: 400 }
-        );
-      }
-      if (cleanSub.length < 3) {
-        return NextResponse.json(
-          { error: 'El subdominio debe tener al menos 3 caracteres.' },
+          { error: formatCheck.reason },
           { status: 400 }
         );
       }

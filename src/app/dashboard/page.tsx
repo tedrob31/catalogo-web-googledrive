@@ -1300,6 +1300,7 @@ export default function TenantDashboard() {
             configForm={configForm}
             setConfigForm={setConfigForm}
             baseDomain={baseDomain}
+            savedSubdomain={savedConfig?.subdomain || ''}
             savingConfig={savingConfig}
             onSaveConfig={handleSaveBrandingConfig}
             onOpenMediaSelector={handleOpenMediaSelector}

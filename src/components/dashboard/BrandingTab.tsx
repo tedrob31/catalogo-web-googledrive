@@ -1,6 +1,8 @@
 'use client';
 
-import { FaExternalLinkAlt, FaImages, FaLock, FaTrash } from 'react-icons/fa';
+import { useEffect, useState } from 'react';
+import { FaExternalLinkAlt, FaImages, FaLock, FaTrash, FaCheckCircle, FaTimesCircle, FaSync } from 'react-icons/fa';
+import { normalizeSubdomainInput, validateSubdomainFormat } from '@/lib/subdomain-validation';
 
 function isApexDomain(domain: string): boolean {
   const clean = domain.trim().toLowerCase();
@@ -41,6 +43,7 @@ interface BrandingTabProps {
   configForm: any;
   setConfigForm: (updater: any) => void;
   baseDomain: string;
+  savedSubdomain?: string;
   savingConfig: boolean;
   onSaveConfig: (e?: React.FormEvent) => void;
   onOpenMediaSelector: (targetField: '__LOGO__' | '__FAVICON__' | '__OG__') => void;
@@ -159,11 +162,82 @@ export default function BrandingTab({
   configForm,
   setConfigForm,
   baseDomain,
+  savedSubdomain = '',
   savingConfig,
   onSaveConfig,
   onOpenMediaSelector,
   hasChanges = false,
 }: BrandingTabProps) {
+  const [subdomainStatus, setSubdomainStatus] = useState<{
+    state: 'idle' | 'checking' | 'available' | 'unavailable' | 'invalid';
+    message?: string;
+  }>({ state: 'idle' });
+
+  useEffect(() => {
+    const clean = normalizeSubdomainInput(configForm.subdomain || '');
+    const original = normalizeSubdomainInput(savedSubdomain || '');
+
+    if (!original || clean === original) {
+      setSubdomainStatus({ state: 'idle' });
+      return;
+    }
+
+    const format = validateSubdomainFormat(clean);
+    if (!format.valid) {
+      setSubdomainStatus({
+        state: 'invalid',
+        message: format.reason || 'Subdominio inválido.',
+      });
+      return;
+    }
+
+    setSubdomainStatus({ state: 'checking', message: 'Verificando disponibilidad…' });
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/config/check-subdomain/?subdomain=${encodeURIComponent(clean)}`,
+          { signal: controller.signal }
+        );
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+
+        if (!res.ok) {
+          setSubdomainStatus({
+            state: 'unavailable',
+            message: data.error || 'No se pudo verificar disponibilidad.',
+          });
+          return;
+        }
+
+        if (data.available) {
+          setSubdomainStatus({
+            state: 'available',
+            message: `Disponible: ${clean}.${baseDomain}`,
+          });
+        } else {
+          setSubdomainStatus({
+            state: 'unavailable',
+            message: data.reason || 'Este subdominio ya está ocupado.',
+          });
+        }
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+        setSubdomainStatus({ state: 'idle' });
+      }
+    }, 450);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [configForm.subdomain, savedSubdomain, baseDomain]);
+
+  const isSubdomainBlocked =
+    subdomainStatus.state === 'checking' ||
+    subdomainStatus.state === 'unavailable' ||
+    subdomainStatus.state === 'invalid';
   const set = (patch: Record<string, unknown>) =>
     setConfigForm((prev: Record<string, unknown>) => ({ ...prev, ...patch }));
 
@@ -211,20 +285,45 @@ export default function BrandingTab({
           label="Subdominio"
           hint="La dirección corta de tu catálogo público"
         >
-          <div className="flex w-full items-center">
-            <input
-              id="brand-subdomain"
-              type="text"
-              required
-              value={configForm.subdomain}
-              onChange={(e) =>
-                set({ subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })
-              }
-              className={`${fieldCls} rounded-r-none font-mono`}
-            />
-            <span className="shrink-0 rounded-r-md border border-l-0 border-shell-line-strong bg-shell-surface px-2.5 py-1.5 font-mono text-[12.5px] text-shell-muted">
-              .{baseDomain}
-            </span>
+          <div className="w-full space-y-1.5">
+            <div className="flex w-full items-center">
+              <input
+                id="brand-subdomain"
+                type="text"
+                required
+                value={configForm.subdomain}
+                onChange={(e) =>
+                  set({ subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })
+                }
+                className={`${fieldCls} rounded-r-none font-mono`}
+              />
+              <span className="shrink-0 rounded-r-md border border-l-0 border-shell-line-strong bg-shell-surface px-2.5 py-1.5 font-mono text-[12.5px] text-shell-muted">
+                .{baseDomain}
+              </span>
+            </div>
+            {subdomainStatus.state !== 'idle' && (
+              <p
+                aria-live="polite"
+                className={`flex items-center gap-1.5 text-[11.5px] font-medium ${
+                  subdomainStatus.state === 'available'
+                    ? 'text-shell-accent'
+                    : subdomainStatus.state === 'checking'
+                      ? 'text-shell-muted'
+                      : 'text-shell-danger'
+                }`}
+              >
+                {subdomainStatus.state === 'checking' && (
+                  <FaSync className="animate-spin text-[10px]" aria-hidden="true" />
+                )}
+                {subdomainStatus.state === 'available' && (
+                  <FaCheckCircle className="text-[11px]" aria-hidden="true" />
+                )}
+                {(subdomainStatus.state === 'unavailable' || subdomainStatus.state === 'invalid') && (
+                  <FaTimesCircle className="text-[11px]" aria-hidden="true" />
+                )}
+                <span>{subdomainStatus.message}</span>
+              </p>
+            )}
           </div>
         </Row>
 
@@ -593,9 +692,9 @@ export default function BrandingTab({
       <div className="flex items-center gap-2 border-t border-shell-line pt-4">
         <button
           type="submit"
-          disabled={!hasChanges || savingConfig}
+          disabled={!hasChanges || savingConfig || isSubdomainBlocked}
           className={`rounded-md px-3.5 py-2 text-[12.5px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-shell-accent/60 ${
-            hasChanges && !savingConfig
+            hasChanges && !savingConfig && !isSubdomainBlocked
               ? 'cursor-pointer border border-shell-accent bg-shell-accent text-shell-accent-ink'
               : 'cursor-not-allowed border border-shell-line bg-shell-raised text-shell-muted opacity-60'
           }`}
@@ -609,9 +708,11 @@ export default function BrandingTab({
         <span className="ml-auto text-[11.5px] text-shell-muted">
           {savingConfig
             ? 'Guardando cambios en tu tienda…'
-            : hasChanges
-              ? 'Tenés cambios sin guardar'
-              : 'Todo guardado'}
+            : isSubdomainBlocked
+              ? 'Corrige el subdominio antes de guardar'
+              : hasChanges
+                ? 'Tenés cambios sin guardar'
+                : 'Todo guardado'}
         </span>
       </div>
     </form>

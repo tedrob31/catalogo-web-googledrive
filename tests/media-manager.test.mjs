@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { extractImageDimensionsFromBuffer } from '../src/lib/image-dimensions.ts';
+import { normalizeSubdomainInput, validateSubdomainFormat } from '../src/lib/subdomain-validation.ts';
 
 test('extractImageDimensionsFromBuffer lee cabeceras PNG y GIF en RAM', () => {
   const png = Buffer.alloc(24);
@@ -55,4 +56,13 @@ test('todas las llamadas fetch a /api/media/ usan barra final para evitar redire
       );
     }
   }
+});
+
+test('validateSubdomainFormat valida longitud, guiones y palabras reservadas', () => {
+  assert.equal(normalizeSubdomainInput('  Mi_Tienda-01! '), 'mitienda-01');
+  assert.equal(validateSubdomainFormat('ab').valid, false);
+  assert.equal(validateSubdomainFormat('-tienda').valid, false);
+  assert.equal(validateSubdomainFormat('tienda-').valid, false);
+  assert.equal(validateSubdomainFormat('admin').valid, false);
+  assert.equal(validateSubdomainFormat('mi-tienda-2026').valid, true);
 });
