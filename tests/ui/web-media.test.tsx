@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import MediaSourceSwitcher from '@/components/dashboard/MediaSourceSwitcher';
 import DashboardStatusStrip from '@/components/dashboard/DashboardStatusStrip';
+import WebMediaTab from '@/components/dashboard/WebMediaTab';
 import {
   buildUniqueSiblingSlug,
   buildImmutableR2PhotoKey,
@@ -138,5 +139,67 @@ describe('media-utils', () => {
     expect(getImageExtensionFromMimeAndName('image/webp', 'foto.png')).toBe('webp');
     expect(isSupportedImageUpload('image/jpeg', 'foto.jpg')).toBe(true);
     expect(isSupportedImageUpload('application/pdf', 'doc.pdf')).toBe(false);
+  });
+});
+
+describe('WebMediaTab reordenamiento de carpetas y subcarpetas', () => {
+  it('permite reordenar carpetas hermanas con flechas y guardar orden', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/media/tree')) {
+        return new Response(
+          JSON.stringify({
+            mediaSource: 'internal',
+            rootAlbumId: 'root-1',
+            coversAlbumId: 'covers-1',
+            pendingChanges: 0,
+            usage: { photosCount: 0, maxPhotos: 500, storageBytes: 0, maxStorageBytes: 1024 * 1024 * 1024 },
+            albums: [
+              { id: 'root-1', name: 'Catálogo', slug: 'catalogo', path: 'catalogo', parent_id: null, order_index: 0, cover_photo_r2_key: null, coverUrl: null, isRoot: true },
+              { id: 'alb-a', name: 'Damas', slug: 'damas', path: 'catalogo/damas', parent_id: 'root-1', order_index: 0, cover_photo_r2_key: null, coverUrl: null, isRoot: false },
+              { id: 'alb-b', name: 'Niños', slug: 'ninos', path: 'catalogo/ninos', parent_id: 'root-1', order_index: 1, cover_photo_r2_key: null, coverUrl: null, isRoot: false },
+            ],
+            photos: [],
+            coverPhotos: [],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/media/albums/reorder')) {
+        return new Response(JSON.stringify({ success: true, pendingChanges: 1 }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+    const onNotify = vi.fn();
+    const onCatalogChanged = vi.fn();
+    const onPendingChangesUpdate = vi.fn();
+
+    render(
+      <WebMediaTab
+        onNotify={onNotify}
+        onCatalogChanged={onCatalogChanged}
+        onPendingChangesUpdate={onPendingChangesUpdate}
+      />
+    );
+
+    const reorderBtn = await screen.findByRole('button', { name: /Ordenar carpetas/i });
+    fireEvent.click(reorderBtn);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bajar Damas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar orden' }));
+
+    await waitFor(() => {
+      const reorderCall = fetchMock.mock.calls.find(([u]) => String(u).includes('/api/media/albums/reorder'));
+      expect(reorderCall).toBeTruthy();
+      const body = JSON.parse(String(reorderCall?.[1]?.body || '{}'));
+      expect(body).toEqual({
+        parentId: 'root-1',
+        orderedIds: ['alb-b', 'alb-a'],
+      });
+    });
+
+    vi.unstubAllGlobals();
   });
 });

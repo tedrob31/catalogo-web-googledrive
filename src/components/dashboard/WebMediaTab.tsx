@@ -24,6 +24,10 @@ import {
   FaImage,
   FaUndo,
   FaCheckCircle,
+  FaSort,
+  FaArrowUp,
+  FaArrowDown,
+  FaGripVertical,
 } from 'react-icons/fa';
 import ShellConfirmModal from './ShellConfirmModal';
 
@@ -230,6 +234,12 @@ export default function WebMediaTab({
   const replaceTargetIdRef = useRef<string | null>(null);
   const [replacingPhotoId, setReplacingPhotoId] = useState<string | null>(null);
 
+  // Estado de reordenamiento de carpetas/subcarpetas
+  const [reorderMode, setReorderMode] = useState(false);
+  const [reorderedFolders, setReorderedFolders] = useState<WebMediaAlbum[]>([]);
+  const [savingReorder, setSavingReorder] = useState(false);
+  const [draggedFolderId, setDraggedFolderId] = useState<string | null>(null);
+
   const loadTree = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -280,6 +290,7 @@ export default function WebMediaTab({
       setSectionMode(sectionSwitchSignal.mode);
       setSelectedPhotoIds(new Set());
       setSelectMode(false);
+      setReorderMode(false);
       setSearchQuery('');
     }
   }, [sectionSwitchSignal]);
@@ -726,6 +737,55 @@ export default function WebMediaTab({
     }
   }
 
+  function startFolderReorder() {
+    setOpenMenuId(null);
+    setReorderedFolders([...visibleFolders]);
+    setReorderMode(true);
+  }
+
+  function moveReorderedFolder(fromIdx: number, toIdx: number) {
+    if (toIdx < 0 || toIdx >= reorderedFolders.length || fromIdx === toIdx) return;
+    setReorderedFolders((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, item);
+      return next;
+    });
+  }
+
+  async function handleSaveFolderOrder() {
+    if (reorderedFolders.length === 0) {
+      setReorderMode(false);
+      return;
+    }
+    setSavingReorder(true);
+    try {
+      const res = await fetch('/api/media/albums/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          parentId: currentFolderId || rootAlbumId,
+          orderedIds: reorderedFolders.map((f) => f.id),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error guardando el orden.');
+
+      setReorderMode(false);
+      setReorderedFolders([]);
+      if (typeof data.pendingChanges === 'number' && onPendingChangesUpdate) {
+        onPendingChangesUpdate(data.pendingChanges);
+      }
+      onNotify('ok', 'Orden de carpetas guardado en borrador. Pulsa «Publicar cambios» al finalizar.');
+      await loadTree(true);
+      await onCatalogChanged();
+    } catch (err: any) {
+      onNotify('error', err?.message || 'No se pudo guardar el orden de carpetas.');
+    } finally {
+      setSavingReorder(false);
+    }
+  }
+
   const togglePhotoSelection = (id: string) => {
     setSelectedPhotoIds((prev) => {
       const next = new Set(prev);
@@ -1041,29 +1101,151 @@ export default function WebMediaTab({
       {/* Sección Carpetas */}
       {visibleFolders.length > 0 && (
         <section aria-label="Carpetas">
-          <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-shell-muted">
-            Carpetas ({visibleFolders.length})
-          </h3>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleFolders.map((folder) => {
-              const directPhotos = photosByAlbum.get(folder.id) || [];
-              const childCount = (subAlbumsByParent.get(folder.id) || []).length;
-              const thumb = folder.coverUrl || directPhotos[0]?.thumbUrl || null;
-              const menuOpen = openMenuId === `album:${folder.id}`;
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-shell-muted">
+              Carpetas ({reorderMode ? reorderedFolders.length : visibleFolders.length})
+            </h3>
+            {!trimmedSearch && visibleFolders.length > 1 && !reorderMode && (
+              <button
+                type="button"
+                onClick={startFolderReorder}
+                className="inline-flex items-center gap-1.5 rounded-md border border-shell-line-strong bg-shell-surface px-2.5 py-1 text-[11.5px] font-medium text-shell-ink-soft transition hover:border-shell-accent hover:text-shell-ink cursor-pointer"
+              >
+                <FaSort className="text-[10px] text-shell-accent" aria-hidden="true" />
+                <span>Ordenar carpetas</span>
+              </button>
+            )}
+          </div>
 
-              return (
-                <div
-                  key={folder.id}
-                  className="relative flex items-center gap-3 rounded-lg border border-shell-line bg-shell-surface p-2.5 transition hover:border-shell-line-strong"
-                >
+          {reorderMode ? (
+            <div className="space-y-3 rounded-lg border border-shell-accent/40 bg-shell-surface p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-shell-line pb-2.5">
+                <p className="text-[12px] text-shell-ink-soft">
+                  Arrastra las carpetas o usa las flechas ↑ ↓ para definir su orden en el catálogo.
+                </p>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={savingReorder}
                     onClick={() => {
-                      setSearchQuery('');
-                      setCurrentFolderId(folder.id);
+                      setReorderMode(false);
+                      setReorderedFolders([]);
                     }}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                    className="rounded-md border border-shell-line-strong bg-shell-raised px-3 py-1.5 text-[12px] font-medium text-shell-ink-soft hover:text-shell-ink disabled:opacity-50 cursor-pointer"
                   >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingReorder}
+                    onClick={handleSaveFolderOrder}
+                    className="rounded-md border border-shell-accent bg-shell-accent px-3.5 py-1.5 text-[12px] font-semibold text-shell-accent-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingReorder ? 'Guardando…' : 'Guardar orden'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {reorderedFolders.map((folder, idx) => {
+                  const directPhotos = photosByAlbum.get(folder.id) || [];
+                  const childCount = (subAlbumsByParent.get(folder.id) || []).length;
+                  const thumb = folder.coverUrl || directPhotos[0]?.thumbUrl || null;
+                  const isDragging = draggedFolderId === folder.id;
+
+                  return (
+                    <div
+                      key={folder.id}
+                      draggable={!savingReorder}
+                      onDragStart={() => setDraggedFolderId(folder.id)}
+                      onDragEnd={() => setDraggedFolderId(null)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (!draggedFolderId || draggedFolderId === folder.id) return;
+                        const fromIdx = reorderedFolders.findIndex((f) => f.id === draggedFolderId);
+                        if (fromIdx !== -1) moveReorderedFolder(fromIdx, idx);
+                        setDraggedFolderId(null);
+                      }}
+                      className={`flex items-center gap-2.5 rounded-lg border bg-shell-bg p-2.5 transition ${
+                        isDragging
+                          ? 'border-shell-accent opacity-60'
+                          : 'border-shell-line hover:border-shell-line-strong'
+                      }`}
+                    >
+                      <span
+                        className="hidden cursor-grab text-shell-muted sm:inline-flex"
+                        aria-hidden="true"
+                        title="Arrastrar para reordenar"
+                      >
+                        <FaGripVertical />
+                      </span>
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded bg-shell-raised text-[11px] font-bold text-shell-accent tabular-nums">
+                        {idx + 1}
+                      </span>
+                      <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded border border-shell-line bg-shell-raised">
+                        {thumb ? (
+                          <img src={thumb} alt={folder.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <FaFolder className="text-sm text-shell-accent" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-semibold text-shell-ink">
+                          {folder.name}
+                        </div>
+                        <div className="text-[11px] text-shell-muted tabular-nums">
+                          {directPhotos.length} foto{directPhotos.length === 1 ? '' : 's'}
+                          {childCount > 0 ? ` · ${childCount} subcarpeta${childCount === 1 ? '' : 's'}` : ''}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={`Subir ${folder.name}`}
+                          disabled={idx === 0 || savingReorder}
+                          onClick={() => moveReorderedFolder(idx, idx - 1)}
+                          className="grid h-8 w-8 place-items-center rounded-md border border-shell-line-strong bg-shell-raised text-shell-ink transition hover:border-shell-accent disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <FaArrowUp className="text-[11px]" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Bajar ${folder.name}`}
+                          disabled={idx === reorderedFolders.length - 1 || savingReorder}
+                          onClick={() => moveReorderedFolder(idx, idx + 1)}
+                          className="grid h-8 w-8 place-items-center rounded-md border border-shell-line-strong bg-shell-raised text-shell-ink transition hover:border-shell-accent disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <FaArrowDown className="text-[11px]" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleFolders.map((folder) => {
+                const directPhotos = photosByAlbum.get(folder.id) || [];
+                const childCount = (subAlbumsByParent.get(folder.id) || []).length;
+                const thumb = folder.coverUrl || directPhotos[0]?.thumbUrl || null;
+                const menuOpen = openMenuId === `album:${folder.id}`;
+
+                return (
+                  <div
+                    key={folder.id}
+                    className="relative flex items-center gap-3 rounded-lg border border-shell-line bg-shell-surface p-2.5 transition hover:border-shell-line-strong"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setReorderMode(false);
+                        setCurrentFolderId(folder.id);
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                    >
                     <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-md border border-shell-line bg-shell-raised">
                       {thumb ? (
                         <img
@@ -1170,7 +1352,8 @@ export default function WebMediaTab({
                 </div>
               );
             })}
-          </div>
+            </div>
+          )}
         </section>
       )}
 
