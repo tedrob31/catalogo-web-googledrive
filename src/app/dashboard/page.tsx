@@ -311,7 +311,7 @@ export default function TenantDashboard() {
     // 4. Cargar portadas y fotos disponibles vía API
     let photosMap = new Map<string, any>();
     try {
-      const res = await fetch('/api/covers');
+      const res = await fetch('/api/covers/');
       const data = await res.json();
       if (data.covers) setAvailableCovers(data.covers);
       if (data.photos) {
@@ -632,7 +632,7 @@ export default function TenantDashboard() {
     if (!tenant?.id) return;
     try {
       let photosMap = new Map<string, any>();
-      const res = await fetch('/api/covers');
+      const res = await fetch('/api/covers/');
       const data = await res.json();
       if (data.covers) setAvailableCovers(data.covers);
       if (data.photos) {
@@ -696,7 +696,7 @@ export default function TenantDashboard() {
     if (publishingMediaChanges || pendingMediaChanges === 0) return;
     setPublishingMediaChanges(true);
     try {
-      const res = await fetch('/api/media/publish', { method: 'POST' });
+      const res = await fetch('/api/media/publish/', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
         pushToast('error', data.error || 'No se pudieron publicar los cambios.');
@@ -717,7 +717,7 @@ export default function TenantDashboard() {
     setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
     setSwitchingSource(true);
     try {
-      const res = await fetch('/api/media/source', {
+      const res = await fetch('/api/media/source/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ targetSource, clearCatalogFirst }),
@@ -1027,7 +1027,7 @@ export default function TenantDashboard() {
 
       if (tenant?.media_source === 'internal') {
         try {
-          const res = await fetch(`/api/media/albums/${albumId}`, {
+          const res = await fetch(`/api/media/albums/${albumId}/`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ coverPhotoR2Key: r2Key || null }),

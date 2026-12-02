@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { extractImageDimensionsFromBuffer } from '../src/lib/image-dimensions.ts';
 
 test('extractImageDimensionsFromBuffer lee cabeceras PNG y GIF en RAM', () => {
@@ -36,4 +37,22 @@ test('extractImageDimensionsFromBuffer lee cabeceras JPEG SOF0 y WebP VP8L', () 
   const packed = ((600 - 1) << 14) | (800 - 1);
   webp.writeUInt32LE(packed >>> 0, 21);
   assert.deepEqual(extractImageDimensionsFromBuffer(webp), { width: 800, height: 600 });
+});
+
+test('todas las llamadas fetch a /api/media/ usan barra final para evitar redirects 308', () => {
+  const files = [
+    'src/components/dashboard/WebMediaTab.tsx',
+    'src/app/dashboard/page.tsx',
+  ];
+  for (const file of files) {
+    const content = readFileSync(file, 'utf8');
+    const matches = content.match(/fetch\((['"`])\/api\/media\/[^'"`]+\1/g) || [];
+    assert.ok(matches.length > 0, `esperaba llamadas /api/media/ en ${file}`);
+    for (const call of matches) {
+      assert.ok(
+        call.endsWith('/`') || call.endsWith("/'") || call.endsWith('/"'),
+        `Falta barra final en ${file}: ${call}`
+      );
+    }
+  }
 });

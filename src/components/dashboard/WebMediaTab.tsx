@@ -243,7 +243,7 @@ export default function WebMediaTab({
   const loadTree = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const res = await fetch('/api/media/tree');
+      const res = await fetch('/api/media/tree/');
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error cargando archivos.');
 
@@ -369,7 +369,8 @@ export default function WebMediaTab({
     return photosByAlbum.get(currentFolderId) || [];
   }, [sectionMode, trimmedSearch, coverPhotos, photos, currentFolderId, photosByAlbum]);
 
-  // Subida en lotes controlados (hasta 4 imágenes por petición)
+  // Subida individual por archivo con concurrencia controlada (2 en paralelo),
+  // barra de progreso foto por foto y barra final obligatoria (`trailingSlash: true`).
   const handleUploadFiles = useCallback(
     async (acceptedFiles: File[]) => {
       if (!acceptedFiles || acceptedFiles.length === 0) return;
@@ -396,55 +397,104 @@ export default function WebMediaTab({
       });
 
       let uploadedCount = 0;
-      const BATCH_SIZE = 4;
+      let nextIndex = 0;
+      let latestPendingChanges: number | null = null;
+      const failedFiles: Array<{ name: string; reason: string }> = [];
+      const CONCURRENCY = 2;
 
-      try {
-        for (let i = 0; i < acceptedFiles.length; i += BATCH_SIZE) {
-          const slice = acceptedFiles.slice(i, i + BATCH_SIZE);
-          const formData = new FormData();
-          formData.append('albumId', targetAlbumId);
+      const uploadSingleFile = async (rawFile: File) => {
+        const prepared = await prepareImageForUpload(rawFile);
+        const formData = new FormData();
+        formData.append('albumId', targetAlbumId);
+        formData.append('files', prepared.file);
+        formData.append('widths', String(prepared.width));
+        formData.append('heights', String(prepared.height));
 
-          for (const rawFile of slice) {
-            setUploadingState({
-              active: true,
-              done: uploadedCount,
-              total: acceptedFiles.length,
-              currentName: rawFile.name,
-            });
-            const prepared = await prepareImageForUpload(rawFile);
-            formData.append('files', prepared.file);
-            formData.append('widths', String(prepared.width));
-            formData.append('heights', String(prepared.height));
-          }
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 45000);
 
-          const res = await fetch('/api/media/photos/upload', {
+        try {
+          const res = await fetch('/api/media/photos/upload/', {
             method: 'POST',
             body: formData,
+            signal: controller.signal,
           });
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data.error || 'Error subiendo lote de imágenes.');
+          const rawText = await res.text();
+          let data: any = {};
+          try {
+            data = rawText ? JSON.parse(rawText) : {};
+          } catch {
+            data = { error: `Error del servidor (HTTP ${res.status})` };
           }
-
-          uploadedCount += slice.length;
+          if (!res.ok) {
+            throw new Error(data.error || `Error subiendo "${rawFile.name}" (HTTP ${res.status}).`);
+          }
+          if (typeof data.pendingChanges === 'number') {
+            latestPendingChanges = data.pendingChanges;
+          }
+          uploadedCount += 1;
+        } catch (err: any) {
+          const reason =
+            err?.name === 'AbortError'
+              ? 'Tiempo de espera agotado (45s)'
+              : err?.message || 'Error de conexión';
+          failedFiles.push({ name: rawFile.name, reason });
+        } finally {
+          clearTimeout(timeoutId);
           setUploadingState({
             active: true,
-            done: uploadedCount,
+            done: uploadedCount + failedFiles.length,
             total: acceptedFiles.length,
-            currentName: slice[slice.length - 1].name,
+            currentName: rawFile.name,
           });
         }
+      };
 
-        onNotify(
-          'ok',
-          uploadedCount === 1
-            ? 'Imagen subida al borrador. Pulsa «Publicar cambios» para reflejarla al público.'
-            : `${uploadedCount} imágenes subidas al borrador. Pulsa «Publicar cambios» al finalizar.`
-        );
-        await loadTree(true);
-        await onCatalogChanged();
-      } catch (err: any) {
-        onNotify('error', err?.message || 'Error durante la subida de fotos.');
+      const worker = async () => {
+        while (nextIndex < acceptedFiles.length) {
+          const idx = nextIndex++;
+          const file = acceptedFiles[idx];
+          setUploadingState((prev) =>
+            prev
+              ? { ...prev, currentName: file.name }
+              : {
+                  active: true,
+                  done: uploadedCount + failedFiles.length,
+                  total: acceptedFiles.length,
+                  currentName: file.name,
+                }
+          );
+          await uploadSingleFile(file);
+        }
+      };
+
+      try {
+        const workerCount = Math.min(CONCURRENCY, acceptedFiles.length);
+        await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+        if (latestPendingChanges !== null && onPendingChangesUpdate) {
+          onPendingChangesUpdate(latestPendingChanges);
+        }
+
+        if (failedFiles.length === 0) {
+          onNotify(
+            'ok',
+            uploadedCount === 1
+              ? 'Imagen subida al borrador. Pulsa «Publicar cambios» para reflejarla al público.'
+              : `${uploadedCount} imágenes subidas al borrador. Pulsa «Publicar cambios» al finalizar.`
+          );
+        } else if (uploadedCount > 0) {
+          onNotify(
+            'warn',
+            `Se subieron ${uploadedCount} de ${acceptedFiles.length} imágenes. Falló "${failedFiles[0].name}": ${failedFiles[0].reason}`
+          );
+        } else {
+          onNotify(
+            'error',
+            `No se pudieron subir las imágenes (${failedFiles[0]?.reason || 'error de red'}).`
+          );
+        }
+
         if (uploadedCount > 0) {
           await loadTree(true);
           await onCatalogChanged();
@@ -453,7 +503,17 @@ export default function WebMediaTab({
         setUploadingState(null);
       }
     },
-    [sectionMode, coversAlbumId, currentFolderId, rootAlbumId, usage, onNotify, loadTree, onCatalogChanged]
+    [
+      sectionMode,
+      coversAlbumId,
+      currentFolderId,
+      rootAlbumId,
+      usage,
+      onNotify,
+      onPendingChangesUpdate,
+      loadTree,
+      onCatalogChanged,
+    ]
   );
 
   const { getRootProps, getInputProps, isDragActive, open: openDropzonePicker } = useDropzone({
@@ -489,7 +549,7 @@ export default function WebMediaTab({
     setNameModal((prev) => ({ ...prev, submitting: true }));
     try {
       if (nameModal.mode === 'create_album') {
-        const res = await fetch('/api/media/albums', {
+        const res = await fetch('/api/media/albums/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -501,7 +561,7 @@ export default function WebMediaTab({
         if (!res.ok) throw new Error(data.error || 'Error creando carpeta.');
         onNotify('ok', `Carpeta "${clean}" creada.`);
       } else if (nameModal.mode === 'rename_album' && nameModal.targetId) {
-        const res = await fetch(`/api/media/albums/${nameModal.targetId}`, {
+        const res = await fetch(`/api/media/albums/${nameModal.targetId}/`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: clean }),
@@ -510,7 +570,7 @@ export default function WebMediaTab({
         if (!res.ok) throw new Error(data.error || 'Error renombrando carpeta.');
         onNotify('ok', 'Carpeta renombrada.');
       } else if (nameModal.mode === 'rename_photo' && nameModal.targetId) {
-        const res = await fetch(`/api/media/photos/${nameModal.targetId}`, {
+        const res = await fetch(`/api/media/photos/${nameModal.targetId}/`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: clean }),
@@ -543,7 +603,7 @@ export default function WebMediaTab({
       confirmLabel: 'Eliminar carpeta',
       onConfirm: async () => {
         setConfirmState((p) => ({ ...p, isOpen: false }));
-        const res = await fetch(`/api/media/albums/${album.id}`, { method: 'DELETE' });
+        const res = await fetch(`/api/media/albums/${album.id}/`, { method: 'DELETE' });
         const data = await res.json();
         if (!res.ok) {
           onNotify('error', data.error || 'Error eliminando carpeta.');
@@ -569,7 +629,7 @@ export default function WebMediaTab({
       confirmLabel: 'Eliminar foto',
       onConfirm: async () => {
         setConfirmState((p) => ({ ...p, isOpen: false }));
-        const res = await fetch(`/api/media/photos/${photo.id}`, { method: 'DELETE' });
+        const res = await fetch(`/api/media/photos/${photo.id}/`, { method: 'DELETE' });
         const data = await res.json();
         if (!res.ok) {
           onNotify('error', data.error || 'Error eliminando foto.');
@@ -595,7 +655,7 @@ export default function WebMediaTab({
       confirmLabel: `Eliminar (${ids.length})`,
       onConfirm: async () => {
         setConfirmState((p) => ({ ...p, isOpen: false }));
-        const res = await fetch('/api/media/photos/bulk', {
+        const res = await fetch('/api/media/photos/bulk/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'delete', photoIds: ids }),
@@ -618,7 +678,7 @@ export default function WebMediaTab({
   async function handleSetAsAlbumCover(photo: WebMediaPhoto) {
     setOpenMenuId(null);
     try {
-      const res = await fetch(`/api/media/photos/${photo.id}`, {
+      const res = await fetch(`/api/media/photos/${photo.id}/`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ setAsAlbumCover: true }),
@@ -637,7 +697,7 @@ export default function WebMediaTab({
   async function handleResetAlbumCover(album: WebMediaAlbum) {
     setOpenMenuId(null);
     try {
-      const res = await fetch(`/api/media/albums/${album.id}`, {
+      const res = await fetch(`/api/media/albums/${album.id}/`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coverPhotoR2Key: null }),
@@ -674,7 +734,7 @@ export default function WebMediaTab({
       formData.append('width', String(prepared.width));
       formData.append('height', String(prepared.height));
 
-      const res = await fetch(`/api/media/photos/${targetId}/replace`, {
+      const res = await fetch(`/api/media/photos/${targetId}/replace/`, {
         method: 'POST',
         body: formData,
       });
@@ -703,7 +763,7 @@ export default function WebMediaTab({
 
     try {
       if (moveModal.type === 'album' && moveModal.albumId) {
-        const res = await fetch(`/api/media/albums/${moveModal.albumId}`, {
+        const res = await fetch(`/api/media/albums/${moveModal.albumId}/`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ parentId: moveModal.targetAlbumId }),
@@ -712,7 +772,7 @@ export default function WebMediaTab({
         if (!res.ok) throw new Error(data.error || 'Error moviendo carpeta.');
         onNotify('ok', 'Carpeta movida.');
       } else if (moveModal.type === 'photos' && moveModal.photoIds.length > 0) {
-        const res = await fetch('/api/media/photos/bulk', {
+        const res = await fetch('/api/media/photos/bulk/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -760,7 +820,7 @@ export default function WebMediaTab({
     }
     setSavingReorder(true);
     try {
-      const res = await fetch('/api/media/albums/reorder', {
+      const res = await fetch('/api/media/albums/reorder/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
