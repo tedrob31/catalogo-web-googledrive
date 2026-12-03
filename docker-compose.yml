@@ -77,16 +77,29 @@ services:
         - traefik.enable=true
         - traefik.docker.network=r4tlabsnet
         
-        # Enrutamiento universal: c4talogo.com, subdominios y cualquier Dominio Propio (excluyendo estrictamente *.r4tlabs.com)
-        - "traefik.http.routers.r4t-c4talogo-secure.rule=Host(`c4talogo.com`) || HostRegexp(`.*\\.c4talogo\\.com`) || !HostRegexp(`.*\\.r4tlabs\\.com`)"
+        # 1. Routers principales de c4talogo.com y subdominios *.c4talogo.com (prioridad alta)
+        - "traefik.http.routers.r4t-c4talogo-secure.rule=Host(`c4talogo.com`) || HostRegexp(`.*\\.c4talogo\\.com`)"
         - "traefik.http.routers.r4t-c4talogo-secure.entrypoints=websecure"
         - "traefik.http.routers.r4t-c4talogo-secure.tls=true"
         - "traefik.http.routers.r4t-c4talogo-secure.service=backend_api-c4talogo"
         - "traefik.http.routers.r4t-c4talogo-secure.priority=100"
-        - "traefik.http.routers.r4t-c4talogo-http.rule=Host(`c4talogo.com`) || HostRegexp(`.*\\.c4talogo\\.com`) || !HostRegexp(`.*\\.r4tlabs\\.com`)"
+        - "traefik.http.routers.r4t-c4talogo-http.rule=Host(`c4talogo.com`) || HostRegexp(`.*\\.c4talogo\\.com`)"
         - "traefik.http.routers.r4t-c4talogo-http.entrypoints=web"
         - "traefik.http.routers.r4t-c4talogo-http.service=backend_api-c4talogo"
         - "traefik.http.routers.r4t-c4talogo-http.priority=100"
+
+        # 2. Routers fallback de Dominios Propios para tiendas (priority=1, la más baja posible):
+        # cualquier otro proyecto en el VPS con Host(`otro.com`) tiene prioridad mayor por defecto (~19+) y gana automáticamente.
+        - "traefik.http.routers.r4t-c4talogo-custom-secure.rule=!HostRegexp(`.*\\.r4tlabs\\.com`)"
+        - "traefik.http.routers.r4t-c4talogo-custom-secure.entrypoints=websecure"
+        - "traefik.http.routers.r4t-c4talogo-custom-secure.tls=true"
+        - "traefik.http.routers.r4t-c4talogo-custom-secure.service=backend_api-c4talogo"
+        - "traefik.http.routers.r4t-c4talogo-custom-secure.priority=1"
+        - "traefik.http.routers.r4t-c4talogo-custom-http.rule=!HostRegexp(`.*\\.r4tlabs\\.com`)"
+        - "traefik.http.routers.r4t-c4talogo-custom-http.entrypoints=web"
+        - "traefik.http.routers.r4t-c4talogo-custom-http.service=backend_api-c4talogo"
+        - "traefik.http.routers.r4t-c4talogo-custom-http.priority=1"
+
         - "traefik.http.services.backend_api-c4talogo.loadbalancer.server.port=3000"
 
 ## --------------------------- REDES --------------------------- ##

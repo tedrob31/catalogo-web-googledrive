@@ -75,12 +75,12 @@ Antes de modificar cualquier funcionalidad o proponer cambios, consulta los docu
   * **Orden crítico al finalizar Sync ([src/lib/multitenant-sync.ts](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/src/lib/multitenant-sync.ts))**: `invalidateTenantCatalogCache(...)` y `purgeCloudflareCache(...)` (incluyendo `subdomain` y `customDomain`) **deben ejecutarse ANTES** de actualizar `sync_logs` a `status: 'completed'`, evitando que el polling del dashboard anuncie finalización y una recarga inmediata lea datos antiguos.
   * `/robots.txt` ([src/app/robots.ts](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/src/app/robots.ts)) debe usar `loadTenantSeoMeta` en lugar de `loadTenantCatalog` para no descargar filas de `photos` ante bots en caché frío.
   * Cuenta con auto-eviction si el Map supera 300 tiendas activas, manteniendo la RAM permanentemente ligera (<100 MB).
-### 9. Aislamiento Estricto de Traefik v3 en Docker Swarm (Prohibido Catch-All Genérico)
-* **PROHIBIDO** usar `PathPrefix('/')` o comodines genéricos sin restricción de host en los routers de Traefik para el catálogo.
-* El VPS comparte la red `r4tlabsnet` con otros servicios críticos del servidor (`ratportainer.r4tlabs.com`, `imgproxy.r4tlabs.com`, etc.). Un router genérico o un `PathPrefix('/')` intercepta las llamadas `/api` de Portainer y otros contenedores, rompiendo el acceso administrativo al panel.
-* **Regla de Enrutamiento Válida en Traefik**:
-  * Para admitir c4talogo.com, cualquier subdominio y cualquier dominio propio sin editar el compose, se utiliza la regla de exclusión estricta:
-    `Host('c4talogo.com') || HostRegexp('.*\\.c4talogo\\.com') || !HostRegexp('.*\\.r4tlabs\\.com')`
+### 9. Aislamiento Estricto de Traefik v3 en Docker Swarm (Prohibido Catch-All Genérico y Prioridades)
+* **PROHIBIDO** usar `PathPrefix('/')` o comodines genéricos sin restricción de host ni asignar `priority=100` a la regla de dominios externos (`!HostRegexp(...)`).
+* El VPS comparte la red `r4tlabsnet` con infraestructura (`ratportainer.r4tlabs.com`, `imgproxy.r4tlabs.com`) y **otros proyectos con dominios propios** (ej. `modalica.pe`). En Traefik, una regla explícita `Host('otro.com')` sin prioridad manual recibe prioridad automática por longitud de cadena (~19): si el fallback de `c4talogo` tuviera `priority=100`, le robaría el tráfico a los demás proyectos del VPS.
+* **Regla de Enrutamiento Válida en Traefik ([docker-compose.yml](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/docker-compose.yml#L80-L98))**:
+  * **Routers principales (`priority=100`)**: atienden exclusivamente `Host('c4talogo.com') || HostRegexp('.*\\.c4talogo\\.com')`.
+  * **Routers fallback de dominios propios (`priority=1`)**: atienden `!HostRegexp('.*\\.r4tlabs\\.com')` con prioridad mínima `1`, de modo que cualquier otro proyecto activo en el VPS con su `Host(...)` gane automáticamente sin editar nunca el `docker-compose.yml` de `c4talogo`.
   * Si un stack entra en conflicto de enrutamiento o bloquea Portainer en Docker Swarm, la recuperación inmediata por terminal SSH es:
     `docker stack rm c4talogo_platform`
     *(Es 100% seguro y no causa pérdida de datos: la base de datos reside en Supabase Cloud y las fotos en Cloudflare R2)*.
