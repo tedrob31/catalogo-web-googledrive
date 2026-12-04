@@ -71,6 +71,18 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Marcar como fallidos jobs huérfanos anteriores que excedieron 15 min sin completarse
+    await adminClient
+      .from('sync_logs')
+      .update({
+        status: 'failed',
+        error_message: 'Sincronización interrumpida o expirada por tiempo límite.',
+        completed_at: new Date().toISOString(),
+      })
+      .eq('tenant_id', tenantId)
+      .eq('status', 'syncing')
+      .lte('started_at', fifteenMinsAgo);
+
     // 2. Registrar el nuevo Job en sync_logs (Supabase)
     const { data: newLog, error: logError } = await adminClient
       .from('sync_logs')

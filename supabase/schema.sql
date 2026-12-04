@@ -60,6 +60,7 @@ create table public.google_integrations (
   refresh_token text,
   access_token text,
   token_expires_at timestamp with time zone,
+  connected_at timestamp with time zone,
   is_connected boolean generated always as (((refresh_token IS NOT NULL) AND (refresh_token <> ''::text))) stored
 );
 
@@ -285,6 +286,7 @@ grant select (cover_folder_id) on table public.google_integrations to authentica
 grant select (cover_folder_name) on table public.google_integrations to authenticated;
 grant select (last_synced_at) on table public.google_integrations to authenticated;
 grant select (updated_at) on table public.google_integrations to authenticated;
+grant select (connected_at) on table public.google_integrations to authenticated;
 grant select (is_connected) on table public.google_integrations to authenticated;
 
 -- DATOS SEMILLA

@@ -5,6 +5,7 @@ import { slugify } from '@/lib/utils';
 import { drive_v3 } from 'googleapis';
 import { revalidatePath } from 'next/cache';
 import { purgeCloudflareCache } from '@/lib/cloudflare';
+import { isDriveAuthOrScopeError, GOOGLE_DRIVE_REQUEST_OPTIONS } from '@/lib/drive-session';
 import {
   invalidateTenantCatalogCache,
   fetchAllTenantAlbums,
@@ -159,6 +160,7 @@ export async function runTenantSync(
 
     // 4. Recorrer árbol de carpetas a partir de catalog_folder_id
     const tenantSubdomain = tenant.subdomain || tenantId;
+    const progressTracker = { lastFlushAt: 0 };
 
     await syncFolderRecursive({
       drive,
@@ -179,6 +181,7 @@ export async function runTenantSync(
       visitedDriveFileIds,
       visitedDriveFolderIds,
       forceReupload,
+      progressTracker,
     });
 
     // 4.1 Sincronizar carpeta de portadas si está configurada
@@ -202,6 +205,7 @@ export async function runTenantSync(
         visitedDriveFileIds,
         visitedDriveFolderIds,
         forceReupload,
+        progressTracker,
       });
     }
 
@@ -355,18 +359,10 @@ export async function runTenantSync(
     return progress;
   } catch (error: any) {
     console.error(`[Sync Tenant ${tenantId}] Error fatal:`, error);
-    const rawError = String(error?.message || error || '');
-    const isAuthExpired =
-      rawError.includes('invalid_grant') ||
-      rawError.includes('Token has been expired') ||
-      rawError.includes('revoked') ||
-      rawError.includes('falta el refresh_token') ||
-      rawError.includes('invalid_token') ||
-      error?.code === 401 ||
-      (error?.code === 400 && rawError.includes('token'));
+    const isAuthExpired = isDriveAuthOrScopeError(error);
 
     const userFriendlyMessage = isAuthExpired
-      ? 'AUTH_EXPIRED: Tu sesión con Google Drive ha expirado. Por favor reconecta tu cuenta.'
+      ? 'AUTH_EXPIRED: Tu sesión o permisos de Google Drive expiraron. Por favor reconecta tu cuenta.'
       : (error.message || 'Error desconocido durante sync');
 
     if (isAuthExpired) {
@@ -376,10 +372,12 @@ export async function runTenantSync(
           .update({
             refresh_token: null,
             access_token: null,
+            token_expires_at: null,
+            connected_at: null,
             updated_at: new Date().toISOString(),
           })
           .eq('tenant_id', tenantId);
-        console.warn(`[Sync Tenant ${tenantId}] Token de Google Drive expirado. Se anuló el token para requerir reconexión.`);
+        console.warn(`[Sync Tenant ${tenantId}] Token o permisos de Google Drive inválidos/expirados. Se limpió el token para requerir reconexión.`);
       } catch (e) {
         console.error('[Sync] Error actualizando estado de conexión:', e);
       }
@@ -418,6 +416,54 @@ interface RecursiveSyncParams {
   visitedDriveFileIds: Set<string>;
   visitedDriveFolderIds: Set<string>;
   forceReupload?: boolean;
+  progressTracker?: { lastFlushAt: number };
+}
+
+async function flushSyncProgress({
+  supabase,
+  tenantId,
+  logId,
+  progress,
+  visitedDriveFileIds,
+  visitedDriveFolderIds,
+  progressTracker,
+  force = false,
+}: {
+  supabase: ReturnType<typeof createAdminClient>;
+  tenantId: string;
+  logId?: string;
+  progress: SyncProgress;
+  visitedDriveFileIds: Set<string>;
+  visitedDriveFolderIds: Set<string>;
+  progressTracker?: { lastFlushAt: number };
+  force?: boolean;
+}): Promise<boolean> {
+  if (!logId) return true;
+  const now = Date.now();
+  if (!force && progressTracker && now - progressTracker.lastFlushAt < 2000) {
+    return true;
+  }
+  if (progressTracker) {
+    progressTracker.lastFlushAt = now;
+  }
+
+  const { data: currentLog } = await supabase
+    .from('sync_logs')
+    .update({
+      total_photos: visitedDriveFileIds.size,
+      items_processed: progress.newUploaded,
+      total_albums: visitedDriveFolderIds.size,
+    })
+    .eq('id', logId)
+    .select('status')
+    .single();
+
+  if (currentLog && (currentLog.status === 'failed' || currentLog.status === 'cancelled')) {
+    console.warn(`[Sync Tenant ${tenantId}] Sincronización cancelada externamente detectada en sync_logs. Abortando.`);
+    progress.error = 'Sincronización cancelada';
+    return false;
+  }
+  return true;
 }
 
 async function syncFolderRecursive({
@@ -439,6 +485,7 @@ async function syncFolderRecursive({
   visitedDriveFileIds,
   visitedDriveFolderIds,
   forceReupload = false,
+  progressTracker,
 }: RecursiveSyncParams): Promise<void> {
   if (progress.error) return;
 
@@ -447,6 +494,19 @@ async function syncFolderRecursive({
 
   // Registrar carpeta visitada en el rastreador del espejo
   visitedDriveFolderIds.add(folderId);
+
+  // Reportar progreso y verificar cancelación por cada carpeta visitada (amortiguado cada 2s)
+  // para que sincronizaciones incrementales sin nuevas subidas no parezcan pegadas en 0/0.
+  const shouldContinueFolder = await flushSyncProgress({
+    supabase,
+    tenantId,
+    logId,
+    progress,
+    visitedDriveFileIds,
+    visitedDriveFolderIds,
+    progressTracker,
+  });
+  if (!shouldContinueFolder) return;
 
   // 1. Guardar / actualizar álbum en Supabase verificando en memoria
   const existingAlbum = existingAlbumsMap.get(folderId);
@@ -510,14 +570,17 @@ async function syncFolderRecursive({
   let pageToken: string | undefined = undefined;
 
   do {
-    const res: any = await drive.files.list({
-      q: `'${folderId}' in parents and trashed = false`,
-      fields: 'nextPageToken, files(id, name, mimeType, size, modifiedTime, md5Checksum, version, imageMediaMetadata(width, height))',
-      pageSize: 1000,
-      pageToken: pageToken,
-      supportsAllDrives: true,
-      includeItemsFromAllDrives: true,
-    });
+    const res: any = await drive.files.list(
+      {
+        q: `'${folderId}' in parents and trashed = false`,
+        fields: 'nextPageToken, files(id, name, mimeType, size, modifiedTime, md5Checksum, version, imageMediaMetadata(width, height))',
+        pageSize: 1000,
+        pageToken: pageToken,
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: true,
+      },
+      GOOGLE_DRIVE_REQUEST_OPTIONS
+    );
 
     if (res.data.files && res.data.files.length > 0) {
       allFiles.push(...res.data.files);
@@ -546,6 +609,19 @@ async function syncFolderRecursive({
     if (!img.id || !img.name) continue;
     visitedDriveFileIds.add(img.id);
     const currentPhotoIndex = photoIndex++;
+
+    if (visitedDriveFileIds.size % 25 === 0) {
+      const keepGoing = await flushSyncProgress({
+        supabase,
+        tenantId,
+        logId,
+        progress,
+        visitedDriveFileIds,
+        visitedDriveFolderIds,
+        progressTracker,
+      });
+      if (!keepGoing) break;
+    }
 
     const rawW = img.imageMediaMetadata?.width;
     const rawH = img.imageMediaMetadata?.height;
@@ -640,7 +716,7 @@ async function syncFolderRecursive({
       // Descargar binario puro desde Google Drive
       const driveRes = await drive.files.get(
         { fileId: img.id, alt: 'media' },
-        { responseType: 'arraybuffer' }
+        { responseType: 'arraybuffer', ...GOOGLE_DRIVE_REQUEST_OPTIONS }
       );
 
       const buffer = Buffer.from(driveRes.data as ArrayBuffer);
@@ -722,26 +798,23 @@ async function syncFolderRecursive({
 
       // Reportar progreso incremental en tiempo real en Supabase para el polling
       if (logId && progress.newUploaded % 5 === 0) {
-        const { data: currentLog } = await supabase
-          .from('sync_logs')
-          .update({
-            total_photos: visitedDriveFileIds.size,
-            items_processed: progress.newUploaded,
-            total_albums: visitedDriveFolderIds.size,
-          })
-          .eq('id', logId)
-          .select('status')
-          .single();
-
-        // Si el usuario o el sistema canceló o falló este log en la base de datos, abortar inmediatamente
-        if (currentLog && (currentLog.status === 'failed' || currentLog.status === 'cancelled')) {
-          console.warn(`[Sync Tenant ${tenantId}] Sincronización cancelada externamente detectada en sync_logs. Abortando.`);
-          progress.error = 'Sincronización cancelada';
-          break;
-        }
+        const keepGoing = await flushSyncProgress({
+          supabase,
+          tenantId,
+          logId,
+          progress,
+          visitedDriveFileIds,
+          visitedDriveFolderIds,
+          progressTracker,
+          force: true,
+        });
+        if (!keepGoing) break;
       }
-    } catch (uploadErr) {
+    } catch (uploadErr: any) {
       console.error(`Error procesando foto ${img.name} (${img.id}):`, uploadErr);
+      if (isDriveAuthOrScopeError(uploadErr)) {
+        throw uploadErr;
+      }
     }
   }
 
@@ -770,6 +843,7 @@ async function syncFolderRecursive({
       visitedDriveFileIds,
       visitedDriveFolderIds,
       forceReupload,
+      progressTracker,
     });
   }
 }

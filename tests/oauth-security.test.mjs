@@ -18,6 +18,11 @@ import {
 import { sanitizeInternalRedirect, sanitizeSafeHref } from '../src/lib/safe-redirect.ts';
 import { isValidTenantKey } from '../src/lib/tenant-host.ts';
 import { checkRateLimit } from '../src/lib/rate-limit.ts';
+import {
+  hasRequiredDriveScope,
+  isDriveAuthOrScopeError,
+  getDriveSessionStatus,
+} from '../src/lib/drive-session.ts';
 
 const SECRET = '0123456789abcdef0123456789abcdef';
 const CATALOG_DB = readFileSync(new URL('../src/lib/catalog-db.ts', import.meta.url), 'utf8');
@@ -161,4 +166,58 @@ test('checkRateLimit permite hasta el limite y bloquea excesos dentro de la vent
   assert.equal(blocked.allowed, false);
   assert.ok(blocked.retryAfterSeconds > 0);
   assert.equal(checkRateLimit(key, 2, 60_000, t0 + 61_000).allowed, true);
+});
+
+test('hasRequiredDriveScope verifica permiso real de Google Drive y rechaza login sin scope', () => {
+  assert.equal(
+    hasRequiredDriveScope('openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/drive.readonly'),
+    true
+  );
+  assert.equal(hasRequiredDriveScope('https://www.googleapis.com/auth/drive'), true);
+  assert.equal(
+    hasRequiredDriveScope('openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile'),
+    false
+  );
+  assert.equal(hasRequiredDriveScope(null), false);
+  assert.equal(hasRequiredDriveScope(''), false);
+});
+
+test('isDriveAuthOrScopeError detecta scopes insuficientes, 403 y tokens expirados', () => {
+  assert.equal(isDriveAuthOrScopeError(new Error('Request had insufficient authentication scopes.')), true);
+  assert.equal(isDriveAuthOrScopeError({ code: 403, message: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }), true);
+  assert.equal(isDriveAuthOrScopeError('AUTH_EXPIRED: Tu sesión expiró.'), true);
+  assert.equal(isDriveAuthOrScopeError('invalid_grant'), true);
+  assert.equal(isDriveAuthOrScopeError({ code: 401, message: 'Unauthorized' }), true);
+  assert.equal(isDriveAuthOrScopeError(new Error('Network timeout ECONNRESET')), false);
+});
+
+test('getDriveSessionStatus calcula los dias/horas restantes de la ventana de 7 dias', () => {
+  const connected = Date.UTC(2026, 11, 1, 12, 0, 0);
+  const connectedIso = new Date(connected).toISOString();
+
+  // Recién conectado -> 7d
+  const fresh = getDriveSessionStatus(connectedIso, connected);
+  assert.ok(fresh);
+  assert.equal(fresh.expired, false);
+  assert.equal(fresh.warning, false);
+  assert.equal(fresh.shortLabel, '7d');
+
+  // Faltan 36h -> warning (<=48h) pero no expiringSoon (<=24h)
+  const day5Half = getDriveSessionStatus(connectedIso, connected + (5 * 24 + 12) * 60 * 60 * 1000);
+  assert.ok(day5Half);
+  assert.equal(day5Half.warning, true);
+  assert.equal(day5Half.expiringSoon, false);
+  assert.equal(day5Half.shortLabel, '1d 12h');
+
+  // Faltan 6h -> expiringSoon
+  const almostExpired = getDriveSessionStatus(connectedIso, connected + (6 * 24 + 18) * 60 * 60 * 1000);
+  assert.ok(almostExpired);
+  assert.equal(almostExpired.expiringSoon, true);
+  assert.equal(almostExpired.shortLabel, '6h 0m');
+
+  // Pasados los 7 días -> expired
+  const expired = getDriveSessionStatus(connectedIso, connected + 8 * 24 * 60 * 60 * 1000);
+  assert.ok(expired);
+  assert.equal(expired.expired, true);
+  assert.equal(expired.shortLabel, 'Vencida');
 });

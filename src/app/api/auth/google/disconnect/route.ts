@@ -94,6 +94,7 @@ export async function POST(request: NextRequest) {
         refresh_token: null,
         access_token: null,
         token_expires_at: null,
+        connected_at: null,
         google_email: null,
         catalog_folder_id: null,
         catalog_folder_name: null,

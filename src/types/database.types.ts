@@ -76,6 +76,7 @@ export type Database = {
           access_token: string | null
           catalog_folder_id: string | null
           catalog_folder_name: string | null
+          connected_at: string | null
           cover_folder_id: string | null
           cover_folder_name: string | null
           google_email: string | null
@@ -90,6 +91,7 @@ export type Database = {
           access_token?: string | null
           catalog_folder_id?: string | null
           catalog_folder_name?: string | null
+          connected_at?: string | null
           cover_folder_id?: string | null
           cover_folder_name?: string | null
           google_email?: string | null
@@ -104,6 +106,7 @@ export type Database = {
           access_token?: string | null
           catalog_folder_id?: string | null
           catalog_folder_name?: string | null
+          connected_at?: string | null
           cover_folder_id?: string | null
           cover_folder_name?: string | null
           google_email?: string | null

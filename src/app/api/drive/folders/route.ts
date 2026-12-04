@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { searchDriveFolders } from '@/lib/google-auth';
+import { isDriveAuthOrScopeError } from '@/lib/drive-session';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 // GET: Buscar o listar carpetas de Google Drive del tenant autenticado
@@ -39,13 +40,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ folders });
   } catch (error: unknown) {
     console.error('Error buscando carpetas en Drive:', error);
-    const rawMsg = error instanceof Error ? error.message : String(error || '');
-    const isAuthExpired =
-      rawMsg.includes('invalid_grant') ||
-      rawMsg.includes('expired') ||
-      rawMsg.includes('revoked') ||
-      rawMsg.includes('falta el refresh_token');
-    if (isAuthExpired) {
+    if (isDriveAuthOrScopeError(error)) {
       return NextResponse.json({ error: 'AUTH_EXPIRED' }, { status: 401 });
     }
     return NextResponse.json({ error: 'Error al conectar con Google Drive' }, { status: 500 });
@@ -85,7 +80,7 @@ export async function POST(request: NextRequest) {
       updated_at: new Date().toISOString(),
     })
     .eq('tenant_id', membership.tenant_id)
-    .select('tenant_id, google_email, catalog_folder_id, catalog_folder_name, cover_folder_id, cover_folder_name, last_synced_at, is_connected')
+    .select('tenant_id, google_email, catalog_folder_id, catalog_folder_name, cover_folder_id, cover_folder_name, last_synced_at, connected_at, is_connected')
     .single();
 
   if (error) {

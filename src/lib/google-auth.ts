@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { encryptToken, decryptToken, isEncrypted } from '@/lib/token-crypto';
+import { GOOGLE_DRIVE_REQUEST_OPTIONS } from '@/lib/drive-session';
 
 const SCOPES = [
   'https://www.googleapis.com/auth/drive.readonly',
@@ -130,14 +131,17 @@ export async function searchDriveFolders(tenantId: string, query?: string) {
     q += ` and name contains '${sanitized}'`;
   }
 
-  const response = await drive.files.list({
-    q,
-    fields: 'files(id, name, parents, modifiedTime)',
-    pageSize: 30,
-    orderBy: 'folder,name',
-    supportsAllDrives: true,
-    includeItemsFromAllDrives: true,
-  });
+  const response = await drive.files.list(
+    {
+      q,
+      fields: 'files(id, name, parents, modifiedTime)',
+      pageSize: 30,
+      orderBy: 'folder,name',
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+    },
+    GOOGLE_DRIVE_REQUEST_OPTIONS
+  );
 
   return response.data.files || [];
 }

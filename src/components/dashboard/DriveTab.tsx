@@ -20,6 +20,7 @@ import {
   FaCompressArrowsAlt,
   FaUnlink,
 } from 'react-icons/fa';
+import { getDriveSessionStatus } from '@/lib/drive-session';
 
 export interface AlbumItem {
   id: string;
@@ -217,6 +218,9 @@ export default function DriveTab({
 
   // Estado de carpetas expandidas en el árbol (por ID)
   const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(new Set());
+  const driveSession = integration?.is_connected
+    ? getDriveSessionStatus(integration?.connected_at)
+    : null;
 
   // 1. Construcción del Árbol Jerárquico de Álbumes
   const { rootNodes, allNodeIds } = useMemo(() => {
@@ -441,30 +445,84 @@ export default function DriveTab({
         note="Damos acceso de solo lectura a tus carpetas y fotos: c4talogo nunca modifica nada en tu Drive."
       >
         {integration?.is_connected ? (
-          <Row label="Cuenta conectada" hint="Podés usar una cuenta de Google distinta a la del login">
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-shell-ink">
-              <FaCheckCircle className="shrink-0 text-[11px] text-shell-accent" aria-hidden />
-              <span className="truncate">{integration.google_email}</span>
-            </span>
-            <span className={tagOk}>Vinculada</span>
-            <a href="/api/auth/google" className={btn}>
-              Cambiar cuenta
-            </a>
-            {onDisconnectDrive && (
-              <button
-                type="button"
-                onClick={onDisconnectDrive}
-                disabled={disconnectingDrive}
-                className={btnQuiet}
-                title="Revocar acceso en los servidores de Google y desvincular cuenta"
+          <>
+            <Row label="Cuenta conectada" hint="Podés usar una cuenta de Google distinta a la del login">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-shell-ink">
+                <FaCheckCircle className="shrink-0 text-[11px] text-shell-accent" aria-hidden />
+                <span className="truncate">{integration.google_email}</span>
+              </span>
+              <span className={tagOk}>Vinculada</span>
+              <a href="/api/auth/google" className={btn}>
+                Cambiar cuenta
+              </a>
+              {onDisconnectDrive && (
+                <button
+                  type="button"
+                  onClick={onDisconnectDrive}
+                  disabled={disconnectingDrive}
+                  className={btnQuiet}
+                  title="Revocar acceso en los servidores de Google y desvincular cuenta"
+                >
+                  <FaUnlink className="text-[9px]" aria-hidden />
+                  <span>{disconnectingDrive ? 'Desvinculando...' : 'Desvincular'}</span>
+                </button>
+              )}
+            </Row>
+            {driveSession && (
+              <Row
+                label="Vigencia de sesión"
+                hint="En fase de pruebas (Beta), Google caduca el acceso cada 7 días y exige re-vincular."
               >
-                <FaUnlink className="text-[9px]" aria-hidden />
-                <span>{disconnectingDrive ? 'Desvinculando...' : 'Desvincular'}</span>
-              </button>
+                <span
+                  className={
+                    driveSession.expired ? tagDanger : driveSession.warning ? tagWarn : tagOk
+                  }
+                >
+                  {driveSession.detailLabel}
+                </span>
+                <span
+                  className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-shell-raised"
+                  title={`${driveSession.progressPercent}% restante de la ventana de 7 días`}
+                >
+                  <span
+                    className={`block h-full ${
+                      driveSession.expired
+                        ? 'bg-shell-danger'
+                        : driveSession.warning
+                          ? 'bg-shell-warn'
+                          : 'bg-shell-accent'
+                    }`}
+                    style={{ width: `${driveSession.progressPercent}%` }}
+                  />
+                </span>
+                <span className="text-[12px] text-shell-muted">
+                  Vence{' '}
+                  <strong className="font-medium text-shell-ink-soft">
+                    {new Date(driveSession.expiresAtIso).toLocaleDateString('es-ES', {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </strong>
+                </span>
+                {(driveSession.expired || driveSession.warning) && (
+                  <a href="/api/auth/google" className={btn}>
+                    Renovar 7 días
+                  </a>
+                )}
+              </Row>
             )}
-          </Row>
+          </>
         ) : (
-          <Row label="Cuenta de Google" hint="Todavía no vinculaste ninguna cuenta">
+          <Row
+            label="Cuenta de Google"
+            hint={
+              integration?.catalog_folder_id
+                ? `Sesión vencida o sin permisos: tu carpeta "${integration.catalog_folder_name || 'Catálogo'}" sigue guardada.`
+                : 'Todavía no vinculaste ninguna cuenta'
+            }
+          >
             <a href="/api/auth/google" className={btnPrimary}>
               <FaGoogle className="text-[11px]" aria-hidden />
               <span>Conectar con Google Drive</span>

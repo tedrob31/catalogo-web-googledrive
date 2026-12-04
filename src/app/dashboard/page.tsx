@@ -22,6 +22,7 @@ import AccountSecurityModal from '@/components/dashboard/AccountSecurityModal';
 import StorefrontBuilder from '@/components/admin/StorefrontBuilder';
 import AnalyticsDashboard from '@/components/AnalyticsDashboard';
 import { ImageProfiles, optimizeWallpaperUrl } from '@/lib/cloudflare-images';
+import { isDriveAuthOrScopeError } from '@/lib/drive-session';
 
 export const dynamic = 'force-dynamic';
 
@@ -180,6 +181,36 @@ export default function TenantDashboard() {
     loadDashboardData();
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get('error');
+    const tabParam = params.get('tab');
+    const connected = params.get('connected');
+
+    if (tabParam === 'drive') {
+      setActiveTab('drive');
+    }
+
+    if (err === 'insufficient_scope') {
+      pushToast(
+        'error',
+        'Faltan permisos de Google Drive. Al reconectar, marca la casilla de ver/descargar archivos de Drive.'
+      );
+      setAuthExpiredModalOpen(true);
+    } else if (err === 'oauth_denied') {
+      pushToast('warn', 'Cancelaste la vinculación con Google Drive.');
+    } else if (err) {
+      pushToast('error', 'No se pudo completar la vinculación con Google Drive. Intenta nuevamente.');
+    } else if (connected === 'true') {
+      pushToast('ok', 'Cuenta de Google Drive vinculada (sesión válida por 7 días).');
+    }
+
+    if (err || connected) {
+      const cleanUrl = tabParam ? `${window.location.pathname}?tab=${encodeURIComponent(tabParam)}` : window.location.pathname;
+      window.history.replaceState({}, '', cleanUrl);
+    }
+  }, [pushToast]);
+
   async function loadDashboardData() {
     setLoading(true);
     const {
@@ -287,7 +318,7 @@ export default function TenantDashboard() {
     const { data: integ } = await supabase
       .from('google_integrations')
       .select(
-        'tenant_id, google_email, catalog_folder_id, catalog_folder_name, cover_folder_id, cover_folder_name, last_synced_at, is_connected'
+        'tenant_id, google_email, catalog_folder_id, catalog_folder_name, cover_folder_id, cover_folder_name, last_synced_at, connected_at, is_connected'
       )
       .eq('tenant_id', t.id)
       .single();
@@ -392,21 +423,18 @@ export default function TenantDashboard() {
         setFolders(data.folders);
       } else if (data.error) {
         const errMsg = String(data.error);
-        if (
-          errMsg.includes('invalid_grant') ||
-          errMsg.includes('expired') ||
-          errMsg.includes('revoked') ||
-          errMsg.includes('AUTH_EXPIRED')
-        ) {
+        if (isDriveAuthOrScopeError(errMsg)) {
           setAuthExpiredModalOpen(true);
+          loadDashboardData();
         } else {
           pushToast('error', `Error al buscar carpetas: ${errMsg}`);
         }
       }
     } catch (err: any) {
       console.error(err);
-      if (err?.message?.includes('invalid_grant')) {
+      if (isDriveAuthOrScopeError(err)) {
         setAuthExpiredModalOpen(true);
+        loadDashboardData();
       }
     } finally {
       setSearchingFolders(false);
@@ -549,14 +577,8 @@ export default function TenantDashboard() {
             setSyncProgress(null);
 
             const errMsg = String(data.log.error_message || '');
-            const isAuthExpired =
-              errMsg.includes('invalid_grant') ||
-              errMsg.includes('AUTH_EXPIRED') ||
-              errMsg.includes('expired') ||
-              errMsg.includes('revoked') ||
-              errMsg.includes('Token has been expired');
 
-            if (isAuthExpired) {
+            if (isDriveAuthOrScopeError(errMsg)) {
               setAuthExpiredModalOpen(true);
             } else if (errMsg.toLowerCase().includes('cancelada')) {
               pushToast('warn', 'Sincronización cancelada.');
@@ -601,14 +623,10 @@ export default function TenantDashboard() {
         pollSync(data.logId);
       } else {
         const errMsg = String(data.error || data.message || '');
-        const isAuthExpired =
-          errMsg.includes('invalid_grant') ||
-          errMsg.includes('AUTH_EXPIRED') ||
-          errMsg.includes('expired') ||
-          errMsg.includes('revoked');
 
-        if (isAuthExpired) {
+        if (isDriveAuthOrScopeError(errMsg)) {
           setAuthExpiredModalOpen(true);
+          loadDashboardData();
         } else {
           pushToast('error', errMsg || 'Error al iniciar sincronización.');
         }
@@ -617,8 +635,9 @@ export default function TenantDashboard() {
       }
     } catch (err: any) {
       const errMsg = String(err?.message || '');
-      if (errMsg.includes('invalid_grant') || errMsg.includes('AUTH_EXPIRED') || errMsg.includes('expired')) {
+      if (isDriveAuthOrScopeError(errMsg)) {
         setAuthExpiredModalOpen(true);
+        loadDashboardData();
       } else {
         pushToast('error', errMsg || 'Error durante la sincronización.');
       }
@@ -1193,6 +1212,7 @@ export default function TenantDashboard() {
         <DashboardStatusStrip
           mediaSource={mediaSource}
           driveConnected={integration ? Boolean(integration.is_connected) : null}
+          driveConnectedAt={integration?.connected_at ?? null}
           syncing={syncing}
           onSyncNow={handleSyncNow}
           onQuickUpload={() => {

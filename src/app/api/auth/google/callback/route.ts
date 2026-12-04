@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { google } from 'googleapis';
 import { getOAuth2Client } from '@/lib/google-auth';
+import { hasRequiredDriveScope, GOOGLE_DRIVE_REQUEST_OPTIONS } from '@/lib/drive-session';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { encryptToken } from '@/lib/token-crypto';
@@ -83,6 +84,35 @@ export async function GET(request: NextRequest) {
     const { tokens } = await oauth2Client.getToken(code);
     oauth2Client.setCredentials(tokens);
 
+    // Validar que el usuario haya otorgado el permiso real de lectura en Google Drive
+    // (en la pantalla granular de Google OAuth puede desmarcar la casilla de Drive)
+    if (tokens.scope && !hasRequiredDriveScope(tokens.scope)) {
+      const tokenToRevoke = tokens.refresh_token || tokens.access_token;
+      if (tokenToRevoke) {
+        await oauth2Client.revokeToken(tokenToRevoke).catch(() => {});
+      }
+      console.warn(`[Google OAuth Callback] Scopes insuficientes para tenant ${tenantId}: ${tokens.scope}`);
+      return redirectWithClearedCookie(`${appOrigin}/dashboard?tab=drive&error=insufficient_scope`);
+    }
+
+    if (!tokens.scope) {
+      // Fallback si Google omitió `scope`: comprobar acceso real antes de persistir la conexión
+      try {
+        const probeDrive = google.drive({ version: 'v3', auth: oauth2Client });
+        await probeDrive.files.list(
+          { pageSize: 1, fields: 'files(id)', q: 'trashed = false' },
+          GOOGLE_DRIVE_REQUEST_OPTIONS
+        );
+      } catch (probeErr) {
+        const tokenToRevoke = tokens.refresh_token || tokens.access_token;
+        if (tokenToRevoke) {
+          await oauth2Client.revokeToken(tokenToRevoke).catch(() => {});
+        }
+        console.warn(`[Google OAuth Callback] Falló verificación de permisos de Drive para tenant ${tenantId}:`, probeErr);
+        return redirectWithClearedCookie(`${appOrigin}/dashboard?tab=drive&error=insufficient_scope`);
+      }
+    }
+
     let googleEmail: string | null = null;
     if (tokens.id_token) {
       try {
@@ -109,17 +139,24 @@ export async function GET(request: NextRequest) {
 
     const supabase = createAdminClient();
 
+    const nowIso = new Date().toISOString();
+
     // Se guardan cifrados (AES-256-GCM): la base nunca recibe el token en claro.
     const updatePayload: {
       token_expires_at: string | null;
+      connected_at?: string;
       updated_at: string;
       access_token?: string;
       refresh_token?: string;
       google_email?: string | null;
     } = {
       token_expires_at: tokens.expiry_date ? new Date(tokens.expiry_date).toISOString() : null,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     };
+
+    if (tokens.refresh_token || tokens.access_token) {
+      updatePayload.connected_at = nowIso;
+    }
 
     if (tokens.access_token) {
       updatePayload.access_token = encryptToken(tokens.access_token);

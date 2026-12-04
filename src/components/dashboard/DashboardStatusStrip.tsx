@@ -1,8 +1,11 @@
 'use client';
 
+import { getDriveSessionStatus } from '@/lib/drive-session';
+
 interface Props {
   mediaSource?: 'drive' | 'internal';
   driveConnected: boolean | null;
+  driveConnectedAt?: string | null;
   syncing: boolean;
   onSyncNow: () => void;
   onQuickUpload?: () => void;
@@ -47,6 +50,7 @@ function relativeTime(iso?: string | null): string {
 export default function DashboardStatusStrip({
   mediaSource = 'drive',
   driveConnected,
+  driveConnectedAt = null,
   syncing,
   onSyncNow,
   onQuickUpload,
@@ -68,6 +72,7 @@ export default function DashboardStatusStrip({
 }: Props) {
   const isInternal = mediaSource === 'internal';
   const connected = driveConnected === true;
+  const driveSession = !isInternal && connected ? getDriveSessionStatus(driveConnectedAt) : null;
   const photosPercent =
     typeof photosCount === 'number' && typeof photosLimit === 'number' && photosLimit > 0
       ? Math.round((photosCount / photosLimit) * 100)
@@ -108,6 +113,15 @@ export default function DashboardStatusStrip({
                 : 'Sin conectar'}
         </b>
       </span>
+
+      {!isInternal && driveConnected === false && (
+        <a
+          href="/api/auth/google"
+          className="hidden items-center rounded border border-shell-warn/40 bg-shell-warn/10 px-1.5 py-0.5 text-[11px] font-semibold text-shell-warn hover:opacity-90 sm:inline-flex"
+        >
+          Reconectar
+        </a>
+      )}
 
       {(isInternal || connected) && (
         <>
@@ -156,6 +170,42 @@ export default function DashboardStatusStrip({
               <span className="text-[11.5px] text-shell-muted">álbumes</span>
               <b className="font-semibold tabular-nums text-shell-ink">{albumsCount}</b>
             </span>
+          )}
+          {driveSession && (
+            driveSession.expired ? (
+              <a
+                href="/api/auth/google"
+                title="Tu autorización de 7 días en Google Beta expiró; reconecta para sincronizar."
+                className="hidden items-center gap-1 rounded border border-shell-danger/40 bg-shell-danger/10 px-1.5 py-0.5 text-[11px] font-semibold text-shell-danger hover:opacity-90 lg:inline-flex"
+              >
+                Sesión vencida · Renovar
+              </a>
+            ) : (
+              <span
+                title={`En fase Beta Google caduca el acceso cada 7 días (vence ${new Date(
+                  driveSession.expiresAtIso
+                ).toLocaleDateString('es-ES', {
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })})`}
+                className="hidden items-baseline gap-1 text-[13px] lg:flex"
+              >
+                <span className="text-[11.5px] text-shell-muted">renovar en</span>
+                <b
+                  className={`font-semibold tabular-nums ${
+                    driveSession.expiringSoon
+                      ? 'text-shell-danger'
+                      : driveSession.warning
+                        ? 'text-shell-warn'
+                        : 'text-shell-ink'
+                  }`}
+                >
+                  {driveSession.shortLabel}
+                </b>
+              </span>
+            )
           )}
         </>
       )}
@@ -248,7 +298,9 @@ export default function DashboardStatusStrip({
             {syncing
               ? syncProgress && syncProgress.processed > 0
                 ? `Sincronizando (${syncProgress.processed})…`
-                : 'Sincronizando…'
+                : syncProgress && (syncProgress.total > 0 || syncProgress.albums > 0)
+                  ? `Verificando (${syncProgress.total} / ${syncProgress.albums} áls.)…`
+                  : 'Sincronizando…'
               : 'Sincronizar'}
           </button>
         )}

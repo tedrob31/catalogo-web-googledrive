@@ -48,6 +48,30 @@ describe('DashboardStatusStrip', () => {
     expect(button.disabled).toBe(true);
   });
 
+  it('muestra el progreso de fotos verificadas durante sincronización incremental sin subidas', () => {
+    render(
+      <DashboardStatusStrip
+        {...baseStrip}
+        driveConnected
+        syncing
+        syncProgress={{ processed: 0, total: 420, albums: 18 }}
+      />
+    );
+    const button = screen.getByRole('button', { name: /Verificando \(420 \/ 18 áls\.\)/ }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+  });
+
+  it('muestra el contador regresivo de 7 días de Drive y enlace de reconexión al vencer', () => {
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    render(<DashboardStatusStrip {...baseStrip} driveConnected driveConnectedAt={twoDaysAgo} />);
+    expect(screen.getByText('renovar en')).toBeTruthy();
+
+    cleanup();
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    render(<DashboardStatusStrip {...baseStrip} driveConnected driveConnectedAt={eightDaysAgo} />);
+    expect(screen.getByRole('link', { name: /Sesión vencida/i })).toBeTruthy();
+  });
+
   it('el toggle de tema anuncia la acción contraria al tema actual', () => {
     const onToggleTheme = vi.fn();
     render(
