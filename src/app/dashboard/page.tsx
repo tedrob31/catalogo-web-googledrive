@@ -10,6 +10,7 @@ import DashboardSidebar from '@/components/dashboard/DashboardSidebar';
 import DashboardStatusStrip from '@/components/dashboard/DashboardStatusStrip';
 import DriveTab, { AlbumItem } from '@/components/dashboard/DriveTab';
 import MediaSourceSwitcher from '@/components/dashboard/MediaSourceSwitcher';
+import NekoParadeStage from '@/components/dashboard/NekoParadeStage';
 import WebMediaTab, { WebMediaUsage } from '@/components/dashboard/WebMediaTab';
 import DesignTab from '@/components/dashboard/DesignTab';
 import EffectsTab from '@/components/dashboard/EffectsTab';
@@ -45,17 +46,28 @@ export default function TenantDashboard() {
   const [navOpen, setNavOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [shellTheme, setShellTheme] = useState<'dark' | 'light'>('dark');
+  const [showCats, setShowCats] = useState(true);
 
   // El tema se lee después de montar: leerlo en el render rompe la hidratación.
   useEffect(() => {
     const saved = window.localStorage.getItem('c4talogo.shell-theme');
     if (saved === 'light' || saved === 'dark') setShellTheme(saved);
+    const savedCats = window.localStorage.getItem('c4talogo.neko-cats');
+    if (savedCats === 'false') setShowCats(false);
   }, []);
 
   const toggleShellTheme = () => {
     setShellTheme((prev) => {
       const next = prev === 'dark' ? 'light' : 'dark';
       window.localStorage.setItem('c4talogo.shell-theme', next);
+      return next;
+    });
+  };
+
+  const toggleCats = () => {
+    setShowCats((prev) => {
+      const next = !prev;
+      window.localStorage.setItem('c4talogo.neko-cats', String(next));
       return next;
     });
   };
@@ -1139,10 +1151,10 @@ export default function TenantDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#09090b] text-zinc-100 flex items-center justify-center">
+      <div className="min-h-screen bg-shell-bg text-shell-ink flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <FaSync className="animate-spin text-3xl text-amber-400" />
-          <p className="text-zinc-400 font-medium text-xs tracking-wide">Cargando panel de inquilino...</p>
+          <FaSync className="animate-spin text-3xl text-shell-accent" />
+          <p className="text-shell-muted font-mono text-xs tracking-wide">Cargando panel de inquilino...</p>
         </div>
       </div>
     );
@@ -1151,20 +1163,20 @@ export default function TenantDashboard() {
   // Si el usuario no tiene ninguna tienda asignada (no autorizado en fase beta)
   if (!tenant) {
     return (
-      <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mb-4 text-xl shadow-sm">
+      <div className="min-h-screen bg-shell-bg text-shell-ink flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-14 h-14 rounded-2xl bg-shell-warn/10 border border-shell-warn/30 text-shell-warn flex items-center justify-center mb-4 text-xl shadow-sm">
           <FaLock />
         </div>
-        <h1 className="text-2xl font-bold mb-2 tracking-tight text-zinc-100">Acceso No Autorizado</h1>
-        <p className="text-zinc-400 max-w-md text-xs mb-4 leading-relaxed">
-          Has iniciado sesión como <span className="text-zinc-200 font-semibold">{user?.email}</span>, pero esta cuenta no tiene una tienda autorizada ni se encuentra en la lista de acceso de la fase de pruebas de <strong className="text-amber-400">c4talogo.com</strong>.
+        <h1 className="text-2xl font-bold mb-2 tracking-tight text-shell-ink">Acceso No Autorizado</h1>
+        <p className="text-shell-ink-soft max-w-md text-xs mb-4 leading-relaxed">
+          Has iniciado sesión como <span className="text-shell-ink font-semibold">{user?.email}</span>, pero esta cuenta no tiene una tienda autorizada ni se encuentra en la lista de acceso de la fase de pruebas de <strong className="text-shell-accent">c4talogo.com</strong>.
         </p>
-        <p className="text-zinc-500 max-w-sm text-xs mb-6">
+        <p className="text-shell-muted max-w-sm text-xs mb-6">
           Si eres cliente o dueño de una tienda y deseas activar tu catálogo, solicita tu alta con el administrador de la plataforma.
         </p>
         <button
           onClick={handleSignOut}
-          className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 rounded-xl text-xs font-semibold transition shadow-sm cursor-pointer"
+          className="neko-btn-lime px-5 py-2.5 rounded-xl text-xs cursor-pointer"
         >
           Cerrar Sesión
         </button>
@@ -1176,21 +1188,39 @@ export default function TenantDashboard() {
   const totalPhotosCount = albums.reduce((n, a) => n + (a.photosCount || 0), 0);
   const nonRootAlbumsCount = albums.filter((a) => a.parent_id !== null).length;
   const hasInternalContent = mediaSource === 'internal' && (totalPhotosCount > 0 || nonRootAlbumsCount > 0);
+  const isCustomDomainActive = Boolean(tenant?.custom_domain && tenant?.custom_domain_enabled);
+  const tenantDisplayHost = isCustomDomainActive
+    ? tenant.custom_domain
+    : tenant?.subdomain
+      ? `${tenant.subdomain}.${baseDomain}`
+      : baseDomain;
+  const storefrontHref = isCustomDomainActive
+    ? `https://${tenant.custom_domain}`
+    : tenant?.subdomain
+      ? `https://${tenant.subdomain}.${baseDomain}`
+      : undefined;
 
   return (
     <div
       className={`min-h-screen bg-shell-bg text-shell-ink flex flex-col font-sans ${
         shellTheme === 'light' ? 'theme-light' : ''
-      } ${navCollapsed ? 'lg:pl-[52px]' : 'lg:pl-[212px]'}`}
+      } ${navCollapsed ? 'lg:pl-[56px]' : 'lg:pl-[252px]'}`}
     >
-      {/* 0. Navegación persistente: las secciones ya no se van con el scroll */}
+      {/* 0. Navegación persistente Neko */}
       <DashboardSidebar
         activeTab={activeTab}
         onTabChange={setActiveTab}
         tenantName={tenant?.name || 'Mi tienda'}
-        tenantHost={tenant?.subdomain ? `${tenant.subdomain}.${baseDomain}` : baseDomain}
+        tenantHost={tenantDisplayHost}
+        storefrontHref={storefrontHref}
         mediaSource={mediaSource}
+        onSelectSource={handleSelectMediaSource}
         driveConnected={integration ? Boolean(integration.is_connected) : null}
+        driveConnectedAt={integration?.connected_at ?? null}
+        planName={plan?.name || 'Plan'}
+        albumsCount={albums.length}
+        photosCount={totalPhotosCount}
+        photosLimit={plan?.max_photos ?? null}
         badge={<>{plan?.name || 'Plan'} · {albums.length} álbumes</>}
         open={navOpen}
         onClose={() => setNavOpen(false)}
@@ -1207,8 +1237,8 @@ export default function TenantDashboard() {
       />
 
       {/* Main Container */}
-      <main className="w-full flex-1">
-        {/* 2. Franja de estado: la acción del día a día queda siempre a la vista */}
+      <main className={`w-full flex-1 ${showCats ? 'pb-20' : 'pb-8'}`}>
+        {/* 2. Franja de estado Glass: la acción del día a día queda siempre a la vista */}
         <DashboardStatusStrip
           mediaSource={mediaSource}
           driveConnected={integration ? Boolean(integration.is_connected) : null}
@@ -1234,10 +1264,12 @@ export default function TenantDashboard() {
           onOpenNav={() => setNavOpen(true)}
           theme={shellTheme}
           onToggleTheme={toggleShellTheme}
+          showCats={showCats}
+          onToggleCats={toggleCats}
         />
 
-        {/* Contenido: ancho acotado y padding propio, para que la franja quede de borde a borde */}
-        <div className="mx-auto max-w-[1040px] px-5 py-6">
+        {/* Contenido: ancho acotado y padding propio */}
+        <div className="mx-auto max-w-[1140px] px-4 py-6 sm:px-6 sm:py-8">
 
 
         {/* 4. Contenido Modular de Cada Pestaña */}
@@ -1289,6 +1321,12 @@ export default function TenantDashboard() {
                 onOpenCoverSelector={handleOpenCoverSelector}
                 onDisconnectDrive={handleDisconnectDrive}
                 disconnectingDrive={disconnectingDrive}
+                syncing={syncing}
+                cancellingSync={cancellingSync}
+                syncProgress={syncProgress}
+                onSyncNow={handleSyncNow}
+                onCancelSync={handleCancelSync}
+                photosCount={totalPhotosCount}
               />
             )}
           </div>
@@ -1364,35 +1402,35 @@ export default function TenantDashboard() {
 
       {/* 6. Modal Amigable de Sesión Expirada (7 días en Beta) */}
       {authExpiredModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-amber-500/30 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mb-4 text-xl">
+        <div className="fixed inset-0 z-50 bg-shell-bg/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="neko-card border-shell-warn/40 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-12 h-12 rounded-full bg-shell-warn/10 border border-shell-warn/30 text-shell-warn flex items-center justify-center mb-4 text-xl">
               <FaGoogle />
             </div>
-            <h3 className="text-base font-bold text-white mb-2">
+            <h3 className="text-base font-bold text-shell-ink mb-2">
               Tu sesión de Google Drive necesita renovarse
             </h3>
-            <p className="text-xs text-slate-300 leading-relaxed mb-4">
-              Por políticas de seguridad de Google en fase de prueba (Beta), la vinculación caduca cada <strong>7 días</strong>.
+            <p className="text-xs text-shell-ink-soft leading-relaxed mb-4">
+              Por políticas de seguridad de Google en fase de prueba (Beta), la vinculación caduca cada <strong>7 días</strong> (o si faltan permisos de lectura en Drive).
             </p>
-            <div className="p-3 bg-white/5 rounded-xl border border-white/10 text-xs text-slate-400 mb-6">
-              <p className="flex items-center gap-1.5 text-emerald-400 font-semibold mb-1">
+            <div className="p-3 bg-shell-raised rounded-xl border border-shell-line text-xs text-shell-ink-soft mb-6">
+              <p className="flex items-center gap-1.5 text-shell-accent font-semibold mb-1">
                 <FaCheckCircle className="text-xs" />
                 <span>Tu catálogo público sigue funcionando</span>
               </p>
-              Tus clientes pueden seguir viendo tus productos con normalidad. Solo necesitas reconectar para sincronizar nuevos cambios de Google Drive.
+              Tus clientes pueden seguir viendo tus productos con normalidad. Al reconectar conservarás tus carpetas ya seleccionadas.
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <a
                 href="/api/auth/google"
-                className="flex-1 py-2.5 px-4 bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white font-semibold text-xs rounded-xl text-center shadow-lg transition flex items-center justify-center gap-2"
+                className="neko-btn-lime flex-1 py-2.5 px-4 text-xs rounded-xl text-center flex items-center justify-center gap-2"
               >
                 <FaGoogle />
                 <span>Reconectar Google Drive</span>
               </a>
               <button
                 onClick={() => setAuthExpiredModalOpen(false)}
-                className="py-2.5 px-4 bg-white/10 hover:bg-white/20 text-slate-300 text-xs rounded-xl font-medium transition cursor-pointer"
+                className="py-2.5 px-4 bg-shell-raised border border-shell-line hover:border-shell-line-strong text-shell-ink-soft text-xs rounded-xl font-medium transition cursor-pointer"
               >
                 Cerrar
               </button>
@@ -1400,6 +1438,17 @@ export default function TenantDashboard() {
           </div>
         </div>
       )}
+
+      {/* Gatitos Neko caminando abajo: Copito, Oro y Negra */}
+      <NekoParadeStage
+        visible={showCats}
+        collapsed={navCollapsed}
+        syncing={syncing}
+        driveConnected={integration ? Boolean(integration.is_connected) : null}
+        mediaSource={mediaSource}
+        photosCount={totalPhotosCount}
+        albumsCount={albums.length}
+      />
 
       {/* 7. Modal de Seguridad y Asignación de Contraseña */}
       <AccountSecurityModal

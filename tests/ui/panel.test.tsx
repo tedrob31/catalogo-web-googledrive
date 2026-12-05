@@ -3,6 +3,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 
 import DashboardStatusStrip from '@/components/dashboard/DashboardStatusStrip';
+import DriveTab from '@/components/dashboard/DriveTab';
+import NekoParadeStage from '@/components/dashboard/NekoParadeStage';
 import HistoryTab from '@/components/dashboard/HistoryTab';
 import EffectsTab from '@/components/dashboard/EffectsTab';
 import DesignTab from '@/components/dashboard/DesignTab';
@@ -191,5 +193,71 @@ describe('DesignTab', () => {
     const save = screen.getByRole('button', { name: 'Guardar cambios' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     expect(screen.getByText('Sin cambios por guardar')).toBeTruthy();
+  });
+});
+
+describe('NekoParadeStage y DriveTab Neko', () => {
+  it('renderiza a Copito, Oro y Negra y muestra burbuja al acariciar a Negra', () => {
+    render(
+      <NekoParadeStage
+        visible={true}
+        collapsed={false}
+        syncing={false}
+        driveConnected={true}
+        mediaSource="drive"
+        photosCount={4368}
+        albumsCount={203}
+      />
+    );
+    expect(screen.getByTitle(/Copito/i)).toBeTruthy();
+    expect(screen.getByTitle(/Oro/i)).toBeTruthy();
+    const negra = screen.getByTitle(/Negra/i);
+    expect(negra).toBeTruthy();
+
+    fireEvent.click(negra);
+    expect(negra.className).toContain('neko-paused');
+    expect(screen.getByRole('status').textContent).toMatch(/Negra|portadas|4[.,]?368/i);
+  });
+
+  it('muestra botón Reconectar separado de Cambiar cuenta y Desvincular en DriveTab', () => {
+    const noop = () => {};
+    render(
+      <DriveTab
+        integration={{
+          is_connected: true,
+          google_email: 'tienda@gmail.com',
+          connected_at: new Date().toISOString(),
+          catalog_folder_id: 'cat-1',
+          catalog_folder_name: 'CATALOGO WEB',
+        }}
+        searchQuery=""
+        setSearchQuery={noop}
+        searchingFolders={false}
+        folders={[]}
+        selectedCatalogFolder={{ id: 'cat-1', name: 'CATALOGO WEB' }}
+        setSelectedCatalogFolder={noop}
+        selectedCoverFolder={null}
+        setSelectedCoverFolder={noop}
+        savingFolders={false}
+        onSearchFolders={noop}
+        onSaveFolders={noop}
+        albums={[]}
+        folderCovers={{}}
+        savedFolderCovers={{}}
+        hasPendingChanges={false}
+        pendingCount={0}
+        onSaveCoverChanges={async () => {}}
+        onDiscardCoverChanges={noop}
+        onResetCover={noop}
+        savingCovers={false}
+        onOpenCoverSelector={noop}
+        onDisconnectDrive={noop}
+      />
+    );
+
+    const reconnect = screen.getByRole('link', { name: /Reconectar/i });
+    expect(reconnect.getAttribute('href')).toBe('/api/auth/google');
+    expect(screen.getByRole('link', { name: /Cambiar cuenta/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Desvincular/i })).toBeTruthy();
   });
 });

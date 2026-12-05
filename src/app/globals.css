@@ -1,55 +1,200 @@
 @import "tailwindcss";
 
 /*
- * Tokens del panel del inquilino.
- *
- * Antes de esto no habia ningun token: todo el panel eran clases sueltas con hex
- * hardcodeados, y por eso cada pestana se resolvio por su cuenta. El catalogo publico NO usa
- * estos tokens: mantiene el tema configurable por inquilino.
- *
- * Los utilities de Tailwind compilan a `var(--color-shell-*)`, asi que redefinir esas variables
- * bajo `.theme-light` cambia el panel entero sin tocar un solo componente.
+ * Tokens del panel del inquilino — Neko Cyber Edition ("Cyber Neko" oscuro / "Daylight Neko" claro).
+ * Todos los utilities de Tailwind v4 compilan a `var(--color-shell-*)` para mantener
+ * compatibilidad estricta con `tests/design-invariants.test.mjs` y con el cambio de tema instantáneo.
  */
 @theme {
-  --color-shell-bg: #0b0b0c;
-  --color-shell-surface: #121213;
-  --color-shell-raised: #18181a;
-  --color-shell-line: #232326;
-  --color-shell-line-strong: #2e2e32;
-  --color-shell-ink: #ececee;
-  --color-shell-ink-soft: #a8a8b0;
-  --color-shell-muted: #7d7d86;
-  --color-shell-accent: #b6e04a;
-  --color-shell-accent-ink: #101403;
-  --color-shell-warn: #e0a458;
-  --color-shell-danger: #e06a5a;
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-shell-bg: #08090d;
+  --color-shell-surface: #101218;
+  --color-shell-raised: #171a23;
+  --color-shell-line: #1f2330;
+  --color-shell-line-strong: #2f3547;
+  --color-shell-ink: #f4f5f8;
+  --color-shell-ink-soft: #989eb3;
+  --color-shell-muted: #646a80;
+  --color-shell-accent: #a3e635;
+  --color-shell-accent-bright: #bef264;
+  --color-shell-accent-ink: #08090d;
+  --color-shell-warn: #fbbf24;
+  --color-shell-danger: #f43f5e;
 }
 
-/* Variante clara. El acento baja a un verde oliva: el lima del tema oscuro no tiene
-   contraste suficiente como texto sobre fondo claro. */
+/* Tokens extendidos Neko (sombras, glassmorphism, brillo y sprites de gatitos) */
+:root {
+  --neko-glass: rgba(16, 18, 24, 0.84);
+  --neko-track-bg: rgba(16, 18, 24, 0.82);
+  --neko-track-border: rgba(47, 53, 71, 0.72);
+  --neko-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --neko-lime-glow: rgba(163, 230, 53, 0.18);
+
+  --neko-copito-body: #ffffff;
+  --neko-copito-leg: #f1f5f9;
+  --neko-copito-stroke: #cbd5e1;
+  --neko-copito-ear: #f9a8d4;
+  --neko-copito-collar: #84cc16;
+  --neko-copito-bell: #fbbf24;
+  --neko-copito-eye: #1e293b;
+  --neko-copito-nose: #f472b6;
+  --neko-copito-whisker: #94a3b8;
+
+  --neko-oro-body: #f59e0b;
+  --neko-oro-dark: #d97706;
+  --neko-oro-stroke: #b45309;
+  --neko-oro-ear: #fde68a;
+  --neko-oro-collar: #38bdf8;
+  --neko-oro-eye: #1e293b;
+  --neko-oro-nose: #9a3412;
+  --neko-oro-whisker: #78350f;
+
+  --neko-negra-body: #1c1f2b;
+  --neko-negra-belly: #252938;
+  --neko-negra-leg: #141620;
+  --neko-negra-stroke: #464d66;
+  --neko-negra-ear: #f472b6;
+  --neko-negra-collar: #f43f5e;
+  --neko-negra-bell: #fde047;
+  --neko-negra-eye: #bef264;
+  --neko-negra-pupil: #08090d;
+  --neko-negra-nose: #fb7185;
+  --neko-negra-whisker: #64748b;
+}
+
+/* Variante clara ("Daylight Neko"): mantiene todo el sistema legible sobre fondo marfil cálido. */
 .theme-light {
-  --color-shell-bg: #f7f6f3;
+  --color-shell-bg: #f8f7f4;
   --color-shell-surface: #ffffff;
-  --color-shell-raised: #f1efe9;
-  --color-shell-line: #e2ded5;
-  --color-shell-line-strong: #cfc9bc;
-  --color-shell-ink: #1b1a18;
-  --color-shell-ink-soft: #46433c;
-  --color-shell-muted: #6b665c;
-  --color-shell-accent: #4f6b14;
+  --color-shell-raised: #f2f0eb;
+  --color-shell-line: #e5e2dc;
+  --color-shell-line-strong: #d1cdc4;
+  --color-shell-ink: #14151a;
+  --color-shell-ink-soft: #5a5d6b;
+  --color-shell-muted: #767a8a;
+  --color-shell-accent: #65a30d;
+  --color-shell-accent-bright: #4d7c0f;
   --color-shell-accent-ink: #ffffff;
-  --color-shell-warn: #8a5a12;
-  --color-shell-danger: #a33b2b;
+  --color-shell-warn: #d97706;
+  --color-shell-danger: #e11d48;
+
+  --neko-glass: rgba(255, 255, 255, 0.86);
+  --neko-track-bg: rgba(255, 255, 255, 0.8);
+  --neko-track-border: rgba(209, 205, 196, 0.82);
+  --neko-card-shadow: 0 2px 10px rgba(20, 21, 26, 0.05);
+  --neko-lime-glow: rgba(101, 163, 13, 0.16);
+
+  --neko-negra-body: #181920;
+  --neko-negra-belly: #262834;
+  --neko-negra-leg: #111218;
+  --neko-negra-stroke: #3f4457;
+}
+
+.neko-card {
+  background-color: var(--color-shell-surface);
+  border: 1px solid var(--color-shell-line);
+  box-shadow: var(--neko-card-shadow);
+}
+
+.neko-glass-header {
+  background-color: var(--neko-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.neko-btn-lime {
+  background-color: var(--color-shell-accent);
+  color: var(--color-shell-accent-ink);
+  font-weight: 700;
+  box-shadow: 0 4px 16px var(--neko-lime-glow);
+  transition: transform 0.18s ease, background-color 0.18s ease, opacity 0.18s ease;
+}
+
+.neko-btn-lime:hover:not(:disabled) {
+  background-color: var(--color-shell-accent-bright);
+  transform: translateY(-1px);
+}
+
+.neko-btn-lime:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.neko-cat-stage {
+  background-color: var(--neko-track-bg);
+  border-top: 1px solid var(--neko-track-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.neko-cat-bubble {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+/* =========================================================================
+   ANIMACIONES DEL PARADE DE GATITOS (Copito, Oro y Negra)
+   ========================================================================= */
+@keyframes nekoLegSwingFront {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(20deg); }
+}
+
+@keyframes nekoLegSwingBack {
+  0%, 100% { transform: rotate(20deg); }
+  50% { transform: rotate(-18deg); }
+}
+
+@keyframes nekoTailWag {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(14deg); }
+}
+
+@keyframes nekoBodyBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.2px); }
+}
+
+@keyframes nekoBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+.neko-walking .neko-leg-fl { transform-origin: 43px 33px; animation: nekoLegSwingFront 0.55s infinite ease-in-out; }
+.neko-walking .neko-leg-fr { transform-origin: 47px 33px; animation: nekoLegSwingBack 0.55s infinite ease-in-out; }
+.neko-walking .neko-leg-bl { transform-origin: 21px 33px; animation: nekoLegSwingBack 0.55s infinite ease-in-out; }
+.neko-walking .neko-leg-br { transform-origin: 25px 33px; animation: nekoLegSwingFront 0.55s infinite ease-in-out; }
+.neko-walking .neko-body-group { animation: nekoBodyBob 0.275s infinite ease-in-out; }
+.neko-walking .neko-tail { transform-origin: 15px 25px; animation: nekoTailWag 0.75s infinite ease-in-out; }
+
+.neko-running .neko-leg-fl { transform-origin: 43px 33px; animation: nekoLegSwingFront 0.24s infinite ease-in-out; }
+.neko-running .neko-leg-fr { transform-origin: 47px 33px; animation: nekoLegSwingBack 0.24s infinite ease-in-out; }
+.neko-running .neko-leg-bl { transform-origin: 21px 33px; animation: nekoLegSwingBack 0.24s infinite ease-in-out; }
+.neko-running .neko-leg-br { transform-origin: 25px 33px; animation: nekoLegSwingFront 0.24s infinite ease-in-out; }
+.neko-running .neko-body-group { animation: nekoBodyBob 0.12s infinite ease-in-out; }
+.neko-running .neko-tail { transform-origin: 15px 25px; animation: nekoTailWag 0.35s infinite ease-in-out; }
+
+.neko-paused .neko-tail { transform-origin: 15px 25px; animation: nekoTailWag 1.6s infinite ease-in-out; }
+
+.neko-eyes {
+  transform-origin: center 20px;
+  animation: nekoBlink 4.2s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neko-walking *, .neko-running *, .neko-paused *, .neko-eyes {
+    animation: none !important;
+  }
 }
 
 /* Sin regla global de body a proposito: el catalogo publico tiene su propio tema por
    inquilino y pisarlo desde aca lo romperia. El panel pinta su fondo en su propio contenedor. */
 
 .dynamic-catalog-grid {
-    grid-template-columns: repeat(var(--grid-cols-mobile, 2), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--grid-cols-mobile, 2), minmax(0, 1fr));
 }
 @media (min-width: 768px) {
-    .dynamic-catalog-grid {
-        grid-template-columns: repeat(var(--grid-cols-desktop, 5), minmax(0, 1fr));
-    }
+  .dynamic-catalog-grid {
+    grid-template-columns: repeat(var(--grid-cols-desktop, 5), minmax(0, 1fr));
+  }
 }

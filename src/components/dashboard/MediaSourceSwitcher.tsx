@@ -26,7 +26,7 @@ export default function MediaSourceSwitcher({
   return (
     <section
       aria-labelledby="media-source-heading"
-      className="mb-7 rounded-lg border border-shell-line bg-shell-surface p-4"
+      className="neko-card mb-6 rounded-2xl p-4 sm:p-5"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -49,12 +49,12 @@ export default function MediaSourceSwitcher({
           type="button"
           disabled={switching || isDrive}
           onClick={() => onSelectSource('drive')}
-          className={`flex flex-col items-start gap-2 rounded-lg border p-3.5 text-left transition cursor-pointer disabled:cursor-default ${
+          className={`flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition cursor-pointer disabled:cursor-default ${
             isDrive
-              ? 'border-shell-accent bg-shell-raised'
+              ? 'border-shell-accent/60 bg-shell-accent/10'
               : driveBlocked
                 ? 'border-shell-line bg-shell-bg/60 opacity-80 hover:border-shell-warn/60 cursor-pointer'
-                : 'border-shell-line bg-shell-bg hover:border-shell-line-strong hover:bg-shell-raised/60'
+                : 'border-shell-line bg-shell-raised hover:border-shell-line-strong'
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">
@@ -87,10 +87,10 @@ export default function MediaSourceSwitcher({
           type="button"
           disabled={switching || isInternal}
           onClick={() => onSelectSource('internal')}
-          className={`flex flex-col items-start gap-2 rounded-lg border p-3.5 text-left transition cursor-pointer disabled:cursor-default ${
+          className={`flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition cursor-pointer disabled:cursor-default ${
             isInternal
-              ? 'border-shell-accent bg-shell-raised'
-              : 'border-shell-line bg-shell-bg hover:border-shell-line-strong hover:bg-shell-raised/60'
+              ? 'border-shell-accent/60 bg-shell-accent/10'
+              : 'border-shell-line bg-shell-raised hover:border-shell-line-strong'
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">
