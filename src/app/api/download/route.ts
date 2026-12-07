@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,15 @@ function getConfiguredMediaHosts(): Set<string> {
 
 export async function GET(request: NextRequest) {
   try {
+    const clientIp = getClientIp(request.headers);
+    const rl = checkRateLimit(`download:${clientIp}`, 30, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Demasiadas descargas seguidas. Espera unos segundos e intenta de nuevo.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const imageUrl = searchParams.get('url');
     const filenameParam = searchParams.get('filename') || 'foto.jpg';
@@ -58,6 +68,7 @@ export async function GET(request: NextRequest) {
     // 2. Fetch directo en backend sin seguir redirecciones externas (evita bypass de SSRF)
     const upstream = await fetch(parsed.toString(), {
       redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
       headers: {
         'User-Agent': 'c4talogo-downloader/1.0',
       },

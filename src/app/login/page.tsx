@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { FaGoogle, FaEnvelope, FaLock, FaArrowRight, FaShieldAlt } from 'react-icons/fa';
 import { sanitizeInternalRedirect } from '@/lib/safe-redirect';
+import TurnstileWidget from '@/components/auth/TurnstileWidget';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,9 +18,32 @@ export default function LoginPage() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(
+    () => (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '').trim() || null
+  );
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const router = useRouter();
   const supabase = createClient();
+
+  useEffect(() => {
+    if (turnstileSiteKey || process.env.VITEST) return;
+    let active = true;
+    fetch('/api/auth/turnstile-config', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.siteKey) {
+          setTurnstileSiteKey(String(data.siteKey));
+        }
+      })
+      .catch(() => {
+        // Silencioso si Turnstile no está habilitado
+      });
+    return () => {
+      active = false;
+    };
+  }, [turnstileSiteKey]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -46,6 +70,10 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      if (turnstileSiteKey && !turnstileToken) {
+        throw new Error('Completa la verificación de seguridad antes de continuar.');
+      }
+
       if (mode === 'forgot') {
         const cleanEmail = email.trim();
         if (!cleanEmail) {
@@ -54,6 +82,7 @@ export default function LoginPage() {
 
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
           redirectTo: `${window.location.origin}/reset-password/`,
+          ...(turnstileToken ? { captchaToken: turnstileToken } : {}),
         });
 
         if (resetError) {
@@ -75,6 +104,7 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
+        ...(turnstileToken ? { options: { captchaToken: turnstileToken } } : {}),
       });
 
       if (error) {
@@ -91,6 +121,10 @@ export default function LoginPage() {
       setError(msg || 'Ocurrió un error al procesar la solicitud');
     } finally {
       setLoading(false);
+      if (turnstileSiteKey) {
+        setTurnstileToken(null);
+        setTurnstileReset((n) => n + 1);
+      }
     }
   };
 
@@ -211,6 +245,16 @@ export default function LoginPage() {
                 />
               </div>
             </div>
+          )}
+
+          {turnstileSiteKey && (
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              resetSignal={turnstileReset}
+              onToken={setTurnstileToken}
+              onExpire={() => setTurnstileToken(null)}
+              onError={() => setTurnstileToken(null)}
+            />
           )}
 
           <button

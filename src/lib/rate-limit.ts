@@ -1,7 +1,7 @@
 /**
  * Limitador de tasa ligero en memoria RAM por ventana fija.
- * Protege endpoints sensibles (OAuth, Sync, búsqueda Drive) frente a ráfagas abusivas
- * sin depender de Redis externo.
+ * Protege endpoints sensibles (OAuth, Sync, búsqueda Drive, descargas y analíticas públicas)
+ * frente a ráfagas abusivas sin depender de Redis externo.
  */
 interface Bucket {
   count: number;
@@ -10,6 +10,26 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>();
 const MAX_BUCKETS = 2000;
+
+/**
+ * Extrae la IP real del cliente detrás de Cloudflare y Traefik evitando headers manipulados o enormes.
+ */
+export function getClientIp(headers: Pick<Headers, 'get'>): string {
+  const candidates = [
+    headers.get('cf-connecting-ip'),
+    headers.get('x-real-ip'),
+    headers.get('x-forwarded-for')?.split(',')[0],
+  ];
+
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const clean = raw.trim();
+    if (clean && clean.length <= 64 && /^[a-fA-F0-9:.]+$/.test(clean)) {
+      return clean;
+    }
+  }
+  return 'unknown';
+}
 
 export function checkRateLimit(
   key: string,

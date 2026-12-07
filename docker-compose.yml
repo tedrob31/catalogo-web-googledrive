@@ -42,9 +42,11 @@ services:
       - TOKEN_ENCRYPTION_KEY=${TOKEN_ENCRYPTION_KEY:-}
       - OAUTH_STATE_SECRET=${OAUTH_STATE_SECRET:-}
 
-      # Cloudflare Cache Purge
+      # Cloudflare Cache Purge & Turnstile Security
       - CLOUDFLARE_ZONE_ID=${CLOUDFLARE_ZONE_ID:-}
       - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      - NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
 
       # Performance de Alta Concurrencia (VPS 6 Cores / 12GB RAM)
       - NODE_OPTIONS='--max-old-space-size=6144'

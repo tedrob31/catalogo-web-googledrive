@@ -17,7 +17,7 @@ import {
 } from '../src/lib/oauth-state.ts';
 import { sanitizeInternalRedirect, sanitizeSafeHref } from '../src/lib/safe-redirect.ts';
 import { isValidTenantKey } from '../src/lib/tenant-host.ts';
-import { checkRateLimit } from '../src/lib/rate-limit.ts';
+import { checkRateLimit, getClientIp } from '../src/lib/rate-limit.ts';
 import {
   hasRequiredDriveScope,
   isDriveAuthOrScopeError,
@@ -220,4 +220,15 @@ test('getDriveSessionStatus calcula los dias/horas restantes de la ventana de 7 
   assert.ok(expired);
   assert.equal(expired.expired, true);
   assert.equal(expired.shortLabel, 'Vencida');
+});
+
+test('getClientIp prioriza cf-connecting-ip y descarta valores invalidos o enormes', () => {
+  const mk = (map) => ({ get: (k) => map[k.toLowerCase()] ?? null });
+  assert.equal(
+    getClientIp(mk({ 'cf-connecting-ip': '190.42.10.5', 'x-forwarded-for': '10.0.0.1' })),
+    '190.42.10.5'
+  );
+  assert.equal(getClientIp(mk({ 'x-forwarded-for': '2001:db8::1, 10.0.0.2' })), '2001:db8::1');
+  assert.equal(getClientIp(mk({ 'cf-connecting-ip': 'bad value with spaces' })), 'unknown');
+  assert.equal(getClientIp(mk({})), 'unknown');
 });
