@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
 
     const { data: membership } = await supabase
       .from('tenant_users')
-      .select('tenant_id, role, tenants ( subdomain )')
+      .select('tenant_id, role, tenants ( subdomain, custom_domain )')
       .eq('user_id', user.id)
       .single();
 
@@ -94,9 +94,13 @@ export async function POST(request: NextRequest) {
     revalidatePath('/', 'layout');
 
     const activeSubdomain = (membership.tenants as any)?.subdomain;
-    if (activeSubdomain) {
+    const activeCustomDomain = (membership.tenants as any)?.custom_domain || null;
+    if (activeSubdomain) invalidateTenantCatalogCache(activeSubdomain);
+    if (activeCustomDomain) invalidateTenantCatalogCache(activeCustomDomain);
+    if (activeSubdomain || activeCustomDomain) {
       await purgeCloudflareCache({
-        subdomain: activeSubdomain,
+        subdomain: activeSubdomain || undefined,
+        customDomain: activeCustomDomain,
         purgeAll: true,
       });
     }

@@ -16,7 +16,7 @@ google-credentials.json
 service-account*.json
 *.pem
 *.p12
-.key
+*.key
 
 # Variantes de entorno. La configuracion entra por ARG/ENV en el Dockerfile, no por archivo.
 .env.*

@@ -9,6 +9,7 @@ import {
   buildImmutableR2PhotoKey,
   getImageExtensionFromMimeAndName,
   isSupportedImageUpload,
+  resolveSafeRasterMimeType,
 } from '@/lib/media-utils';
 
 afterEach(() => {
@@ -203,6 +204,17 @@ describe('WebMediaTab reordenamiento de carpetas y subcarpetas', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('bloquea MIME no raster (HTML/SVG) incluso cuando el nombre termina en .jpg', () => {
+    expect(isSupportedImageUpload('text/html', 'payload.jpg')).toBe(false);
+    expect(isSupportedImageUpload('image/svg+xml', 'icon.jpg')).toBe(false);
+    expect(isSupportedImageUpload('image/jpeg', 'foto.jpg')).toBe(true);
+    expect(isSupportedImageUpload('', 'foto.webp')).toBe(true);
+    expect(resolveSafeRasterMimeType('text/html', 'payload.jpg')).toBeNull();
+    expect(resolveSafeRasterMimeType('image/svg+xml', 'icon.svg')).toBeNull();
+    expect(resolveSafeRasterMimeType('image/jpg', 'foto.jpg')).toBe('image/jpeg');
+    expect(resolveSafeRasterMimeType('', 'foto.png')).toBe('image/png');
+  });
 });
 
 describe('BrandingTab validación interactiva de subdominio', () => {
@@ -261,5 +273,16 @@ describe('BrandingTab validación interactiva de subdominio', () => {
     expect(saveBtn.disabled).toBe(true);
 
     vi.unstubAllGlobals();
+  });
+
+  it('bloquea MIME no raster (HTML/SVG) incluso cuando el nombre termina en .jpg', () => {
+    expect(isSupportedImageUpload('text/html', 'payload.jpg')).toBe(false);
+    expect(isSupportedImageUpload('image/svg+xml', 'icon.jpg')).toBe(false);
+    expect(isSupportedImageUpload('image/jpeg', 'foto.jpg')).toBe(true);
+    expect(isSupportedImageUpload('', 'foto.webp')).toBe(true);
+    expect(resolveSafeRasterMimeType('text/html', 'payload.jpg')).toBeNull();
+    expect(resolveSafeRasterMimeType('image/svg+xml', 'icon.svg')).toBeNull();
+    expect(resolveSafeRasterMimeType('image/jpg', 'foto.jpg')).toBe('image/jpeg');
+    expect(resolveSafeRasterMimeType('', 'foto.png')).toBe('image/png');
   });
 });

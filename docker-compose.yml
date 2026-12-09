@@ -7,7 +7,7 @@ services:
     build: 
       context: .
       dockerfile: Dockerfile
-      target: manager
+      target: runner
     networks:
       - r4tlabsnet
     environment:

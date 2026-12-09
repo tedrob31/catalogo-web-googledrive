@@ -12,6 +12,23 @@ import {
   fetchAllTenantPhotos,
 } from '@/lib/catalog-db';
 
+const ALLOWED_DRIVE_IMAGE_MIMES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+]);
+const MAX_DRIVE_FILE_BYTES = 15 * 1024 * 1024; // 15 MB por imagen (protección de RAM)
+const MAX_COVER_PHOTOS = 500;
+
+function isOwnedR2Key(tenantId: string, r2Key: string | null | undefined): r2Key is string {
+  return typeof r2Key === 'string' && r2Key.startsWith(`tenants/${tenantId}/`) && !r2Key.includes('..');
+}
+
 export interface SyncProgress {
   tenantId: string;
   albumsCount: number;
@@ -160,7 +177,7 @@ export async function runTenantSync(
 
     // 4. Recorrer árbol de carpetas a partir de catalog_folder_id
     const tenantSubdomain = tenant.subdomain || tenantId;
-    const progressTracker = { lastFlushAt: 0 };
+    const progressTracker = { lastFlushAt: 0, cumulativeBytes: 0, coverPhotosCount: 0 };
 
     await syncFolderRecursive({
       drive,
@@ -234,6 +251,10 @@ export async function runTenantSync(
         await supabase.from('photos').delete().in('id', batch);
       }
       for (const r2Key of photosToDeleteR2Keys) {
+        if (!isOwnedR2Key(tenantId, r2Key)) {
+          console.warn(`[Sync Tenant ${tenantId}] Omitiendo borrado en R2 fuera del prefijo del tenant: ${r2Key}`);
+          continue;
+        }
         await deleteObjectFromR2(r2Key).catch((e) =>
           console.warn(`Error eliminando de R2 (${r2Key}):`, e)
         );
@@ -254,6 +275,10 @@ export async function runTenantSync(
       for (const aId of deletedAlbumIds) {
         const alb = Array.from(existingAlbumsMap.values()).find((x: any) => x.id === aId);
         if (alb?.cover_photo_r2_key) {
+          if (!isOwnedR2Key(tenantId, alb.cover_photo_r2_key)) {
+            console.warn(`[Sync Tenant ${tenantId}] Omitiendo borrado de portada fuera del prefijo del tenant: ${alb.cover_photo_r2_key}`);
+            continue;
+          }
           await deleteObjectFromR2(alb.cover_photo_r2_key).catch((e) =>
             console.warn(`Error eliminando portada huérfana de R2 (${alb.cover_photo_r2_key}):`, e)
           );
@@ -416,7 +441,7 @@ interface RecursiveSyncParams {
   visitedDriveFileIds: Set<string>;
   visitedDriveFolderIds: Set<string>;
   forceReupload?: boolean;
-  progressTracker?: { lastFlushAt: number };
+  progressTracker?: { lastFlushAt: number; cumulativeBytes: number; coverPhotosCount: number };
 }
 
 async function flushSyncProgress({
@@ -589,7 +614,9 @@ async function syncFolderRecursive({
   } while (pageToken);
 
   const subfolders = allFiles.filter((f) => f.mimeType === 'application/vnd.google-apps.folder');
-  const imageFiles = allFiles.filter((f) => f.mimeType?.startsWith('image/'));
+  const imageFiles = allFiles.filter((f) =>
+    ALLOWED_DRIVE_IMAGE_MIMES.has((f.mimeType || '').toLowerCase())
+  );
 
   // Ordenar carpetas de forma natural por nombre (ej. 1 ABRIGOS, 2 CARTERAS, 3 Moda mujer, 4 Moda hombre)
   // para que coincida exactamente con la vista del explorador de Google Drive y no dependa de modifiedTime
@@ -607,7 +634,41 @@ async function syncFolderRecursive({
   for (const img of imageFiles) {
     if (progress.error) break;
     if (!img.id || !img.name) continue;
+
+    const isCover = parentPath === '_covers' || parentPath.startsWith('_covers/');
+    const folderType = isCover ? 'portadas' : 'catalogo';
+
+    // Verificar límite de fotos del plan (catálogo y portadas con sus respectivas cuotas)
+    if (!isCover && visitedDriveFileIds.size >= maxPhotos) {
+      console.warn(`[Sync Tenant ${tenantId}] Límite de fotos del catálogo alcanzado (${maxPhotos}).`);
+      break;
+    }
+    if (isCover && progressTracker && progressTracker.coverPhotosCount >= MAX_COVER_PHOTOS) {
+      console.warn(`[Sync Tenant ${tenantId}] Límite de fotos de portada alcanzado (${MAX_COVER_PHOTOS}).`);
+      break;
+    }
+
+    const existingPhoto = existingPhotosMap.get(img.id);
+    const reportedSize = Number(img.size) || 0;
+    if (reportedSize > MAX_DRIVE_FILE_BYTES) {
+      console.warn(
+        `[Sync Tenant ${tenantId}] Imagen omitida por exceder límite de ${MAX_DRIVE_FILE_BYTES} bytes: ${img.name} (${reportedSize} bytes).`
+      );
+      continue;
+    }
+
+    const effectiveSize = reportedSize > 0 ? reportedSize : Number(existingPhoto?.size_bytes) || 0;
+    if (maxBytes > 0 && progressTracker && progressTracker.cumulativeBytes + effectiveSize > maxBytes) {
+      console.warn(
+        `[Sync Tenant ${tenantId}] Límite de almacenamiento del plan alcanzado (${maxBytes} bytes).`
+      );
+      break;
+    }
+
     visitedDriveFileIds.add(img.id);
+    if (isCover && progressTracker) {
+      progressTracker.coverPhotosCount++;
+    }
     const currentPhotoIndex = photoIndex++;
 
     if (visitedDriveFileIds.size % 25 === 0) {
@@ -633,16 +694,6 @@ async function syncFolderRecursive({
     const ext = (img.name.split('.').pop() || 'jpg').toLowerCase();
     const rawFileName = img.name.substring(0, img.name.lastIndexOf('.')) || img.name;
     const cleanFileName = slugify(rawFileName);
-    const isCover = parentPath === '_covers' || parentPath.startsWith('_covers/');
-    const folderType = isCover ? 'portadas' : 'catalogo';
-
-    // Verificar límite de fotos del plan (las fotos de portada tienen su propia cuota y nunca se bloquean por el catálogo)
-    if (!isCover && visitedDriveFileIds.size > maxPhotos) {
-      console.warn(`[Sync Tenant ${tenantId}] Límite de fotos del catálogo alcanzado (${maxPhotos}).`);
-      break;
-    }
-
-    const existingPhoto = existingPhotosMap.get(img.id);
 
     // Hash canónico de contenido de Google Drive (md5Checksum):
     // El md5Checksum de Google Drive es el hash criptográfico exacto del binario de la imagen.
@@ -689,6 +740,9 @@ async function syncFolderRecursive({
           height: driveHeight,
         });
       }
+      if (progressTracker) {
+        progressTracker.cumulativeBytes += effectiveSize;
+      }
       progress.skipped++;
       continue;
     }
@@ -708,6 +762,9 @@ async function syncFolderRecursive({
         name: img.name,
         ...(driveWidth && driveHeight ? { width: driveWidth, height: driveHeight } : {}),
       });
+      if (progressTracker) {
+        progressTracker.cumulativeBytes += effectiveSize;
+      }
       progress.skipped++;
       continue;
     }
@@ -721,14 +778,38 @@ async function syncFolderRecursive({
 
       const buffer = Buffer.from(driveRes.data as ArrayBuffer);
 
+      if (buffer.length > MAX_DRIVE_FILE_BYTES) {
+        console.warn(
+          `[Sync Tenant ${tenantId}] Binario descargado excede límite de ${MAX_DRIVE_FILE_BYTES} bytes: ${img.name} (${buffer.length} bytes).`
+        );
+        visitedDriveFileIds.delete(img.id);
+        continue;
+      }
+      if (maxBytes > 0 && progressTracker && progressTracker.cumulativeBytes + buffer.length > maxBytes) {
+        console.warn(
+          `[Sync Tenant ${tenantId}] Límite de almacenamiento del plan alcanzado tras descarga (${maxBytes} bytes).`
+        );
+        visitedDriveFileIds.delete(img.id);
+        break;
+      }
+
       // Subir directo a Cloudflare R2 con la nueva clave versionada
       await uploadBufferToR2(r2Key, buffer, img.mimeType || 'image/jpeg');
+      if (progressTracker) {
+        progressTracker.cumulativeBytes += buffer.length;
+      }
 
       // Eliminar la versión anterior en R2 si la clave cambió (para no dejar basura huérfana en R2)
       if (existingPhoto?.r2_key && existingPhoto.r2_key !== r2Key) {
-        await deleteObjectFromR2(existingPhoto.r2_key).catch((e) =>
-          console.warn(`Error eliminando versión previa en R2 (${existingPhoto.r2_key}):`, e)
-        );
+        if (isOwnedR2Key(tenantId, existingPhoto.r2_key)) {
+          await deleteObjectFromR2(existingPhoto.r2_key).catch((e) =>
+            console.warn(`Error eliminando versión previa en R2 (${existingPhoto.r2_key}):`, e)
+          );
+        } else {
+          console.warn(
+            `[Sync Tenant ${tenantId}] Omitiendo borrado de versión previa fuera del prefijo del tenant: ${existingPhoto.r2_key}`
+          );
+        }
 
         // Si la foto modificada era la portada de algún álbum, actualizar la referencia en albums
         await supabase

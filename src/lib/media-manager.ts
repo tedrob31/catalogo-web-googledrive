@@ -386,7 +386,13 @@ export async function cleanupAfterMediaDeletion(params: {
 }) {
   const { adminClient, tenantId, r2KeysToDelete, deletedAlbumIds = [] } = params;
 
-  await deleteObjectsFromR2(r2KeysToDelete);
+  const expectedPrefix = `tenants/${tenantId}/`;
+  const scopedR2Keys = r2KeysToDelete.filter(
+    (key) => typeof key === 'string' && key.startsWith(expectedPrefix)
+  );
+  if (scopedR2Keys.length > 0) {
+    await deleteObjectsFromR2(scopedR2Keys);
+  }
 
   if (deletedAlbumIds.length > 0) {
     const { data: cfg } = await adminClient

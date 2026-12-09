@@ -142,6 +142,10 @@ export default function ResetPasswordPage() {
       if (updateError) {
         throw updateError;
       }
+      // Invalidar otras sesiones activas en otros dispositivos tras restablecer la contraseña
+      if (typeof supabase.auth.signOut === 'function') {
+        await supabase.auth.signOut({ scope: 'others' }).catch(() => {});
+      }
       setSuccess(true);
       setPassword('');
       setConfirmPassword('');

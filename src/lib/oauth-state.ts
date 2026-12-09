@@ -15,18 +15,31 @@ export interface VerifiedOAuthState {
   userId: string;
 }
 
-export function getOAuthStateSecret(): string {
-  const secret =
-    process.env.OAUTH_STATE_SECRET ||
-    process.env.TOKEN_ENCRYPTION_KEY ||
-    process.env.GOOGLE_CLIENT_SECRET;
+let warnedMissingDedicatedOAuthSecret = false;
 
-  if (!secret || secret.trim().length < 16) {
+export function getOAuthStateSecret(): string {
+  const dedicated = process.env.OAUTH_STATE_SECRET?.trim();
+  if (dedicated && dedicated.length >= 16) {
+    return dedicated;
+  }
+
+  const fallback =
+    process.env.TOKEN_ENCRYPTION_KEY?.trim() ||
+    process.env.GOOGLE_CLIENT_SECRET?.trim();
+
+  if (!fallback || fallback.length < 16) {
     throw new Error(
-      'Falta OAUTH_STATE_SECRET / TOKEN_ENCRYPTION_KEY / GOOGLE_CLIENT_SECRET para firmar el estado OAuth.'
+      'Falta OAUTH_STATE_SECRET (mínimo 16 caracteres) para firmar el estado OAuth.'
     );
   }
-  return secret.trim();
+
+  if (process.env.NODE_ENV === 'production' && !warnedMissingDedicatedOAuthSecret) {
+    warnedMissingDedicatedOAuthSecret = true;
+    console.warn(
+      '[OAuth State] Usando secreto de respaldo. Define un OAUTH_STATE_SECRET dedicado en producción para separar claves.'
+    );
+  }
+  return fallback;
 }
 
 function signEncodedPayload(encodedPayload: string, secret: string): string {
@@ -196,7 +209,12 @@ export function sanitizeInternalRedirect(
 
   try {
     const parsed = new URL(trimmed, 'https://c4talogo.com');
-    if (parsed.origin !== 'https://c4talogo.com') {
+    if (
+      parsed.origin !== 'https://c4talogo.com' ||
+      !parsed.pathname.startsWith('/') ||
+      parsed.pathname.startsWith('//') ||
+      parsed.pathname.includes('\\')
+    ) {
       return fallback;
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;

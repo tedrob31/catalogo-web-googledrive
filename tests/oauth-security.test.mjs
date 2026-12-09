@@ -119,6 +119,8 @@ test('sanitizeInternalRedirect solo permite rutas relativas seguras del mismo or
     'http://evil.com/dashboard',
     '//evil.com',
     '/\\evil.com',
+    '/..//evil.com/landing',
+    '/.//evil.com/landing',
     'javascript:alert(1)',
     '/dashboard\r\nLocation: https://evil.com',
     '',

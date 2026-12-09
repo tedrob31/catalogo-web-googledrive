@@ -12,9 +12,16 @@ const DEFAULT_SETTINGS: SystemSettings = {
   updated_at: new Date().toISOString(),
 };
 
-// Caché corta en memoria RAM (30s) para no consultar Supabase en cada visita a la landing
-let cachedSettings: { data: SystemSettings; expiresAt: number } | null = null;
+// Caché corta en memoria RAM (30s) anclada en globalThis para compartirla entre chunks de Next.js
+type CachedSettingsEntry = { data: SystemSettings; expiresAt: number };
+const globalForSettings = globalThis as typeof globalThis & {
+  __c4talogoSystemSettingsCache?: CachedSettingsEntry | null;
+};
 const SETTINGS_CACHE_TTL_MS = 30 * 1000;
+
+export function invalidateSystemSettingsCache(): void {
+  globalForSettings.__c4talogoSystemSettingsCache = null;
+}
 
 /**
  * Lee la configuración global del sistema desde `public.system_settings` en Supabase.
@@ -22,8 +29,9 @@ const SETTINGS_CACHE_TTL_MS = 30 * 1000;
  */
 export async function getSystemSettings(): Promise<SystemSettings> {
   const now = Date.now();
-  if (cachedSettings && cachedSettings.expiresAt > now) {
-    return cachedSettings.data;
+  const cached = globalForSettings.__c4talogoSystemSettingsCache;
+  if (cached && cached.expiresAt > now) {
+    return cached.data;
   }
 
   try {
@@ -53,7 +61,7 @@ export async function getSystemSettings(): Promise<SystemSettings> {
     }
 
     next.updated_at = latestUpdated;
-    cachedSettings = { data: next, expiresAt: now + SETTINGS_CACHE_TTL_MS };
+    globalForSettings.__c4talogoSystemSettingsCache = { data: next, expiresAt: now + SETTINGS_CACHE_TTL_MS };
     return next;
   } catch (error) {
     console.error('[SystemSettings] Error leyendo configuración desde Supabase:', error);
@@ -99,7 +107,7 @@ export async function updateSystemSettings(
       }
     }
 
-    cachedSettings = null;
+    globalForSettings.__c4talogoSystemSettingsCache = null;
     return await getSystemSettings();
   } catch (error) {
     console.error('[SystemSettings] Error guardando configuración en Supabase:', error);

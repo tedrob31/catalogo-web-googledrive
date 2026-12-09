@@ -4,6 +4,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { deleteTenantPrefixFromR2 } from '@/lib/r2';
 import { invalidateTenantCatalogCache } from '@/lib/catalog-db';
 import { removeCustomHostnameFromCloudflare } from '@/lib/cloudflare';
+import { getOAuth2Client } from '@/lib/google-auth';
+import { decryptToken } from '@/lib/token-crypto';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,9 +59,32 @@ export async function POST(req: NextRequest) {
 
     const { data: googleIntegration } = await adminSupabase
       .from('google_integrations')
-      .select('google_email')
+      .select('google_email, refresh_token, access_token')
       .eq('tenant_id', tenant.id)
       .maybeSingle();
+
+    // 1c. Revocar tokens OAuth de Google antes de eliminar el tenant en cascada (OWASP / CASA)
+    const tokenCandidates = [
+      googleIntegration?.refresh_token,
+      googleIntegration?.access_token,
+    ].filter((v): v is string => typeof v === 'string' && v.length > 0);
+
+    let googleTokenRevoked = false;
+    for (const encryptedToken of tokenCandidates) {
+      try {
+        const plainToken = decryptToken(encryptedToken);
+        const oauth2Client = getOAuth2Client();
+        await oauth2Client.revokeToken(plainToken);
+        googleTokenRevoked = true;
+        console.log(`[Delete Tenant] Token OAuth de Google revocado para tenant ${tenant.id}`);
+        break;
+      } catch (revokeErr: any) {
+        console.warn(
+          `[Delete Tenant] No se pudo revocar un token OAuth de Google para tenant ${tenant.id} (continuando con baja):`,
+          revokeErr?.message || revokeErr
+        );
+      }
+    }
 
     const emailsToUnwhitelist = new Set<string>();
     if (googleIntegration?.google_email) {
@@ -144,6 +169,7 @@ export async function POST(req: NextRequest) {
       success: true,
       message,
       deletedR2Count,
+      googleTokenRevoked,
     });
   } catch (error) {
     console.error('[Delete Tenant Error]:', error);

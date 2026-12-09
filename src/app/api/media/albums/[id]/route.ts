@@ -89,7 +89,19 @@ export async function PATCH(
     let pathChanged = false;
 
     if (body.coverPhotoR2Key !== undefined) {
-      updates.cover_photo_r2_key = body.coverPhotoR2Key ? String(body.coverPhotoR2Key) : null;
+      if (body.coverPhotoR2Key === null || body.coverPhotoR2Key === '') {
+        updates.cover_photo_r2_key = null;
+      } else {
+        const candidateKey = String(body.coverPhotoR2Key).trim();
+        const expectedPrefix = `tenants/${tenant.id}/`;
+        if (!candidateKey.startsWith(expectedPrefix) || candidateKey.includes('..')) {
+          return NextResponse.json(
+            { error: 'La clave de portada no pertenece a esta tienda.' },
+            { status: 400 }
+          );
+        }
+        updates.cover_photo_r2_key = candidateKey;
+      }
     }
 
     let nextParentId = album.parent_id;

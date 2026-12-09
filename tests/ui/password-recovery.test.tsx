@@ -11,6 +11,7 @@ const exchangeCodeForSessionMock = vi.fn();
 const verifyOtpMock = vi.fn();
 const getSessionMock = vi.fn();
 const updateUserMock = vi.fn();
+const signOutMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock, refresh: refreshMock }),
@@ -38,6 +39,7 @@ vi.mock('@/lib/supabase/client', () => ({
       verifyOtp: verifyOtpMock,
       getSession: getSessionMock,
       updateUser: updateUserMock,
+      signOut: signOutMock,
       onAuthStateChange: () => ({
         data: { subscription: { unsubscribe: vi.fn() } },
       }),
@@ -51,6 +53,7 @@ beforeEach(() => {
   verifyOtpMock.mockReset().mockResolvedValue({ error: null });
   getSessionMock.mockReset().mockResolvedValue({ data: { session: null } });
   updateUserMock.mockReset().mockResolvedValue({ error: null });
+  signOutMock.mockReset().mockResolvedValue({ error: null });
 });
 
 afterEach(() => {
@@ -107,6 +110,7 @@ describe('ResetPasswordPage', () => {
 
     await waitFor(() => {
       expect(updateUserMock).toHaveBeenCalledWith({ password: 'nueva123' });
+      expect(signOutMock).toHaveBeenCalledWith({ scope: 'others' });
     });
     expect(screen.getByText(/Contraseña actualizada/i)).toBeTruthy();
   });

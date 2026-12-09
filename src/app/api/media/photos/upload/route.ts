@@ -12,6 +12,7 @@ import {
   markMediaPendingChange,
 } from '@/lib/media-manager';
 import { extractImageDimensionsFromBuffer } from '@/lib/image-dimensions';
+import { resolveSafeRasterMimeType } from '@/lib/media-utils';
 import { uploadBufferToR2 } from '@/lib/r2';
 import { ImageProfiles } from '@/lib/cloudflare-images';
 
@@ -126,11 +127,17 @@ export async function POST(request: NextRequest) {
       const buffer = Buffer.from(await file.arrayBuffer());
       const md5 = computeMd5Hex(buffer);
       const dims = extractImageDimensionsFromBuffer(buffer);
-      const width = dims?.width || (fallbackWidths[i] > 0 ? fallbackWidths[i] : null);
-      const height = dims?.height || (fallbackHeights[i] > 0 ? fallbackHeights[i] : null);
+      if (!dims) {
+        return NextResponse.json(
+          { error: `El archivo "${file.name}" no tiene una firma binaria de imagen válida (JPG, PNG, WebP, AVIF o GIF).` },
+          { status: 400 }
+        );
+      }
+      const width = dims.width || (fallbackWidths[i] > 0 ? fallbackWidths[i] : null);
+      const height = dims.height || (fallbackHeights[i] > 0 ? fallbackHeights[i] : null);
 
       const driveFileId = `local_${crypto.randomUUID()}`;
-      const mimeType = file.type || 'image/jpeg';
+      const mimeType = resolveSafeRasterMimeType(file.type, file.name) || 'image/jpeg';
       const ext = getImageExtensionFromMimeAndName(mimeType, file.name);
       const cleanName = file.name.trim() || `foto.${ext}`;
 

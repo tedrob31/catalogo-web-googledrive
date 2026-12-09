@@ -149,21 +149,12 @@ export async function POST(req: NextRequest) {
       throw new Error(createError?.message || 'Error al auto-aprovisionar tienda');
     }
 
-    // Asignar rol owner
+    // Asignar rol owner (los roles superadmin se administran explícitamente en Supabase, nunca por correos hardcodeados)
     await adminSupabase.from('tenant_users').insert({
       tenant_id: newTenant.id,
       user_id: user.id,
       role: 'owner',
     });
-
-    // Si es superadmin privilegiado, actualizar rol (alineado con trigger SQL handle_auto_superadmin)
-    if (['hardted31@gmail.com', 'tedrob31@gmail.com', 'teddy.robles.cc@gmail.com'].includes(userEmail)) {
-      await adminSupabase
-        .from('tenant_users')
-        .update({ role: 'superadmin' })
-        .eq('tenant_id', newTenant.id)
-        .eq('user_id', user.id);
-    }
 
     // Configuración inicial de tienda
     await adminSupabase.from('tenant_configs').insert({

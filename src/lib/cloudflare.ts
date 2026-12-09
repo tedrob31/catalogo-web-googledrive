@@ -333,6 +333,40 @@ export async function registerCustomHostnameInCloudflare(
 }
 
 /**
+ * Verifica si un dominio propio tiene coincidencia exacta y estado activo en Cloudflare for SaaS.
+ * Retorna null si las credenciales de Cloudflare no están configuradas en el entorno.
+ */
+export async function isCustomHostnameActiveInCloudflare(hostname: string): Promise<boolean | null> {
+  const cfZoneId = process.env.CLOUDFLARE_ZONE_ID;
+  const cfToken = process.env.CLOUDFLARE_API_TOKEN;
+
+  if (!cfZoneId || !cfToken) return null;
+
+  const cleanHost = hostname.trim().toLowerCase();
+  if (!cleanHost) return false;
+
+  try {
+    const searchUrl = `https://api.cloudflare.com/client/v4/zones/${cfZoneId}/custom_hostnames?hostname=${encodeURIComponent(
+      cleanHost
+    )}`;
+    const searchRes = await fetch(searchUrl, {
+      headers: { Authorization: `Bearer ${cfToken}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!searchRes.ok) return false;
+    const searchData = await searchRes.json();
+    const results = Array.isArray(searchData.result) ? searchData.result : [];
+    const exact = results.find(
+      (entry: any) => typeof entry?.hostname === 'string' && entry.hostname.toLowerCase() === cleanHost
+    );
+    return Boolean(exact && exact.status === 'active');
+  } catch (err) {
+    console.warn(`[Cloudflare for SaaS] Error verificando estado de "${cleanHost}":`, err);
+    return false;
+  }
+}
+
+/**
  * Elimina un dominio propio de Cloudflare for SaaS (Custom Hostnames) al desvincularlo
  */
 export async function removeCustomHostnameFromCloudflare(hostname: string): Promise<boolean> {
@@ -342,18 +376,24 @@ export async function removeCustomHostnameFromCloudflare(hostname: string): Prom
   if (!cfZoneId || !cfToken) return false;
 
   const cleanHost = hostname.trim().toLowerCase();
+  if (!cleanHost) return false;
+
   try {
-    // 1. Buscar el custom hostname para obtener su ID
+    // 1. Buscar el custom hostname para obtener su ID (con coincidencia exacta de hostname)
     const searchUrl = `https://api.cloudflare.com/client/v4/zones/${cfZoneId}/custom_hostnames?hostname=${encodeURIComponent(
       cleanHost
     )}`;
     const searchRes = await fetch(searchUrl, {
       headers: { Authorization: `Bearer ${cfToken}` },
+      signal: AbortSignal.timeout(8000),
     });
     const searchData = await searchRes.json();
-    const item = searchData.result?.[0];
+    const results = Array.isArray(searchData.result) ? searchData.result : [];
+    const item = results.find(
+      (entry: any) => typeof entry?.hostname === 'string' && entry.hostname.toLowerCase() === cleanHost
+    );
     if (!item?.id) {
-      return true; // Ya no existía
+      return true; // Ya no existía coincidencia exacta
     }
 
     // 2. Eliminar por ID
@@ -361,6 +401,7 @@ export async function removeCustomHostnameFromCloudflare(hostname: string): Prom
     const delRes = await fetch(deleteUrl, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${cfToken}` },
+      signal: AbortSignal.timeout(8000),
     });
     const delData = await delRes.json();
     return Boolean(delData.success);

@@ -57,14 +57,41 @@ export function getImageExtensionFromMimeAndName(mimeType: string, fileName: str
   return 'jpg';
 }
 
-export function isSupportedImageUpload(mimeType: string, fileName: string): boolean {
-  const mime = (mimeType || '').toLowerCase();
-  if (
-    ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/avif', 'image/gif'].includes(mime)
-  ) {
-    return true;
+const ALLOWED_RASTER_MIME_BY_EXT: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  gif: 'image/gif',
+};
+
+const ALLOWED_RASTER_MIMES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/gif',
+]);
+
+export function resolveSafeRasterMimeType(mimeType: string, fileName: string): string | null {
+  const mime = (mimeType || '').trim().toLowerCase();
+  if (mime) {
+    if (!ALLOWED_RASTER_MIMES.has(mime)) {
+      return null;
+    }
+    return mime === 'image/jpg' ? 'image/jpeg' : mime;
   }
-  return /\.(jpe?g|png|webp|avif|gif)$/i.test(fileName || '');
+  const extMatch = (fileName || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+  if (extMatch && ALLOWED_RASTER_MIME_BY_EXT[extMatch[1]]) {
+    return ALLOWED_RASTER_MIME_BY_EXT[extMatch[1]];
+  }
+  return null;
+}
+
+export function isSupportedImageUpload(mimeType: string, fileName: string): boolean {
+  return resolveSafeRasterMimeType(mimeType, fileName) !== null;
 }
 
 export function computeMd5Hex(buffer: Buffer): string {

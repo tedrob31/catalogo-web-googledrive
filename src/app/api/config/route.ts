@@ -6,9 +6,11 @@ import {
   purgeCloudflareCache,
   registerCustomHostnameInCloudflare,
   removeCustomHostnameFromCloudflare,
+  isCustomHostnameActiveInCloudflare,
 } from '@/lib/cloudflare';
 import { invalidateTenantCatalogCache } from '@/lib/catalog-db';
 import { normalizeSubdomainInput, validateSubdomainFormat } from '@/lib/subdomain-validation';
+import { isValidTenantKey } from '@/lib/tenant-host';
 import { Database } from '@/types/database.types';
 
 type TenantConfigUpdate = Database['public']['Tables']['tenant_configs']['Update'];
@@ -173,9 +175,25 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        // Sanitizar
-        let cleanDomain = rawDomain.toLowerCase().replace(/^https?:\/\//i, '').split('/')[0].split(':')[0].replace(/[^a-z0-9.-]/g, '');
-        if (!cleanDomain.includes('.') || cleanDomain.length < 4) {
+        // Sanitizar y validar estrictamente como FQDN válido (RFC 1123)
+        const cleanDomain = rawDomain
+          .toLowerCase()
+          .replace(/^https?:\/\//i, '')
+          .split('/')[0]
+          .split(':')[0]
+          .replace(/\.+$/, '')
+          .trim();
+
+        const isStrictFqdn =
+          cleanDomain.length >= 4 &&
+          cleanDomain.length <= 253 &&
+          cleanDomain.includes('.') &&
+          isValidTenantKey(cleanDomain) &&
+          /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(cleanDomain) &&
+          /\.[a-z]{2,}$/.test(cleanDomain) &&
+          !/\.(?:local|localhost|internal|lan|home|arpa)$/.test(cleanDomain);
+
+        if (!isStrictFqdn) {
           return NextResponse.json(
             { error: 'El dominio ingresado no es válido (ej: tiendajuan.com o catalogo.tiendajuan.com)' },
             { status: 400 }
@@ -183,9 +201,14 @@ export async function POST(request: NextRequest) {
         }
 
         const baseDomain = (process.env.NEXT_PUBLIC_BASE_DOMAIN || 'c4talogo.com').toLowerCase();
-        if (cleanDomain === baseDomain || cleanDomain.endsWith(`.${baseDomain}`)) {
+        if (
+          cleanDomain === baseDomain ||
+          cleanDomain.endsWith(`.${baseDomain}`) ||
+          cleanDomain === 'r4tlabs.com' ||
+          cleanDomain.endsWith('.r4tlabs.com')
+        ) {
           return NextResponse.json(
-            { error: `No puedes ingresar ${baseDomain} como dominio propio.` },
+            { error: `No puedes ingresar ${baseDomain} ni dominios de plataforma como dominio propio.` },
             { status: 400 }
           );
         }
@@ -264,6 +287,42 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const effectiveCustomDomain =
+      updatedCustomDomain !== undefined ? updatedCustomDomain : (tenantInfo?.custom_domain || null);
+
+    const requestedRedirectToCustomDomain =
+      body.redirectToCustomDomain !== undefined
+        ? Boolean(body.redirectToCustomDomain)
+        : body.redirect_to_custom_domain !== undefined
+        ? Boolean(body.redirect_to_custom_domain)
+        : Boolean(existingSettings.redirect_to_custom_domain);
+
+    // Impedir activar redirección automática a un dominio propio que aún no está verificado y activo en Cloudflare DNS
+    const isActivatingRedirect =
+      requestedRedirectToCustomDomain &&
+      (!existingSettings.redirect_to_custom_domain ||
+        (updatedCustomDomain !== undefined && updatedCustomDomain !== tenantInfo?.custom_domain));
+
+    if (isActivatingRedirect) {
+      if (!effectiveCustomDomain || !tenantInfo?.custom_domain_enabled) {
+        return NextResponse.json(
+          { error: 'Debes configurar un dominio propio habilitado antes de activar la redirección.' },
+          { status: 400 }
+        );
+      }
+      const isCfActive = await isCustomHostnameActiveInCloudflare(effectiveCustomDomain);
+      if (isCfActive === false) {
+        return NextResponse.json(
+          {
+            error:
+              `El dominio "${effectiveCustomDomain}" aún no está verificado y activo en Cloudflare DNS. ` +
+              'Configura el registro CNAME y espera unos minutos antes de activar la redirección.',
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // 3. Empaquetar configuraciones visuales avanzadas en settings JSONB
     const settingsPayload = {
       ...existingSettings,
@@ -300,12 +359,7 @@ export async function POST(request: NextRequest) {
           : body.allow_photo_download !== undefined
           ? Boolean(body.allow_photo_download)
           : Boolean(existingSettings.allow_photo_download),
-      redirect_to_custom_domain:
-        body.redirectToCustomDomain !== undefined
-          ? Boolean(body.redirectToCustomDomain)
-          : body.redirect_to_custom_domain !== undefined
-          ? Boolean(body.redirect_to_custom_domain)
-          : Boolean(existingSettings.redirect_to_custom_domain),
+      redirect_to_custom_domain: effectiveCustomDomain ? requestedRedirectToCustomDomain : false,
     };
 
     const configUpdateData: TenantConfigUpdate = {
@@ -367,14 +421,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Error al guardar la configuración visual' }, { status: 500 });
     }
 
-    // Revalidar caché en memoria RAM e ISR de Next.js
+    // Revalidar caché en memoria RAM e ISR de Next.js (subdominio y dominio propio anterior/actual)
     invalidateTenantCatalogCache(tenantId);
+    if (tenantInfo?.subdomain) invalidateTenantCatalogCache(tenantInfo.subdomain);
+    if (activeSubdomain) invalidateTenantCatalogCache(activeSubdomain);
+    if (tenantInfo?.custom_domain) invalidateTenantCatalogCache(tenantInfo.custom_domain);
+    if (effectiveCustomDomain) invalidateTenantCatalogCache(effectiveCustomDomain);
     revalidatePath('/', 'layout');
 
-    // Purgar el subdominio del inquilino por Hostname en Cloudflare para reflejar cambios de diseño
-    if (activeSubdomain) {
+    // Purgar subdominio y dominio propio en Cloudflare para reflejar cambios de diseño
+    if (activeSubdomain || effectiveCustomDomain) {
       await purgeCloudflareCache({
-        subdomain: activeSubdomain,
+        subdomain: activeSubdomain || undefined,
+        customDomain: effectiveCustomDomain,
         purgeAll: true,
       });
     }

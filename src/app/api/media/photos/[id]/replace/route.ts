@@ -11,6 +11,7 @@ import {
   replaceR2KeyReferencesInCovers,
 } from '@/lib/media-manager';
 import { extractImageDimensionsFromBuffer } from '@/lib/image-dimensions';
+import { resolveSafeRasterMimeType } from '@/lib/media-utils';
 import { uploadBufferToR2, deleteObjectFromR2 } from '@/lib/r2';
 import { ImageProfiles } from '@/lib/cloudflare-images';
 
@@ -82,10 +83,16 @@ export async function POST(
     const buffer = Buffer.from(await file.arrayBuffer());
     const md5 = computeMd5Hex(buffer);
     const dims = extractImageDimensionsFromBuffer(buffer);
-    const width = dims?.width || (fallbackWidth > 0 ? fallbackWidth : null);
-    const height = dims?.height || (fallbackHeight > 0 ? fallbackHeight : null);
+    if (!dims) {
+      return NextResponse.json(
+        { error: 'El archivo no tiene una firma binaria de imagen válida (JPG, PNG, WebP, AVIF o GIF).' },
+        { status: 400 }
+      );
+    }
+    const width = dims.width || (fallbackWidth > 0 ? fallbackWidth : null);
+    const height = dims.height || (fallbackHeight > 0 ? fallbackHeight : null);
 
-    const mimeType = file.type || 'image/jpeg';
+    const mimeType = resolveSafeRasterMimeType(file.type, file.name) || 'image/jpeg';
     const ext = getImageExtensionFromMimeAndName(mimeType, file.name);
     const nextName = keepName ? photo.name : file.name.trim() || photo.name;
     const albumSlug = (photo.albums as any)?.slug || 'general';
@@ -137,7 +144,8 @@ export async function POST(
       newR2Key,
     });
 
-    if (photo.r2_key && photo.r2_key !== newR2Key) {
+    const expectedPrefix = `tenants/${tenant.id}/`;
+    if (photo.r2_key && photo.r2_key !== newR2Key && photo.r2_key.startsWith(expectedPrefix)) {
       await deleteObjectFromR2(photo.r2_key);
     }
 

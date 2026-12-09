@@ -8,11 +8,17 @@ export function proxy(request: NextRequest) {
   const hostname = request.headers.get('host')?.toLowerCase().split(':')[0] || 'localhost';
   const pathname = url.pathname;
 
-  // 1. Omitir archivos estáticos e internos de Next.js
+  // 0. Bloquear acceso directo externo al prefijo interno /t/ en TODOS los hosts
+  if (pathname === '/t' || pathname.startsWith('/t/')) {
+    return new NextResponse('Not found', { status: 404 });
+  }
+
+  // 1. Omitir archivos estáticos de raíz e internos de Next.js
+  const isRootStaticFile = /^\/[^/]+\.[a-z0-9]+$/i.test(pathname);
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api') ||
-    pathname.includes('.')
+    isRootStaticFile
   ) {
     const response = NextResponse.next();
     applyCacheHeaders(response, request);
@@ -137,8 +143,8 @@ function applyCacheHeaders(response: NextResponse, request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Aplica a todas las rutas excepto archivos estáticos pesados
+     * Aplica a todas las rutas (incluyendo /t/* aunque terminen en extensión) excepto estáticos internos de Next.js
      */
-    '/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|svg|webp|ico|gz)$).*)',
+    '/((?!_next/static|_next/image|(?!t(?:/|$)).*\\.(?:png|jpg|jpeg|svg|webp|ico|gz)$).*)',
   ],
 };

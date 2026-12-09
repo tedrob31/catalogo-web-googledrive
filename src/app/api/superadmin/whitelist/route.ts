@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient, listAllAuthUsers } from '@/lib/supabase/admin';
+import { invalidateSystemSettingsCache } from '@/lib/system-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -175,6 +176,8 @@ export async function PATCH(req: NextRequest) {
       });
 
     if (error) throw error;
+
+    invalidateSystemSettingsCache();
 
     return NextResponse.json({ success: true, closed_beta_enabled: Boolean(closed_beta_enabled) });
   } catch (error) {

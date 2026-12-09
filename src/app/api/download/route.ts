@@ -3,12 +3,24 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
+const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024; // 25 MB máximo por descarga
+const ALLOWED_DOWNLOAD_MIMES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'application/octet-stream',
+]);
+
 function getConfiguredMediaHosts(): Set<string> {
   const hosts = new Set<string>([
     'cdn.c4talogo.com',
     'img.c4talogo.com',
     'imgproxy.r4tlabs.com',
-    'c4talogo.com',
   ]);
 
   for (const envVal of [
@@ -59,7 +71,7 @@ export async function GET(request: NextRequest) {
 
     const hostname = parsed.hostname.toLowerCase();
     const allowedHosts = getConfiguredMediaHosts();
-    const isAllowed = allowedHosts.has(hostname) || hostname.endsWith('.c4talogo.com');
+    const isAllowed = allowedHosts.has(hostname);
 
     if (!isAllowed) {
       return NextResponse.json({ error: 'Host no autorizado para descarga' }, { status: 403 });
@@ -81,8 +93,17 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const contentLengthHeader = upstream.headers.get('content-length');
+    const declaredLength = contentLengthHeader ? Number(contentLengthHeader) : 0;
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_DOWNLOAD_BYTES) {
+      return NextResponse.json(
+        { error: 'La imagen excede el tamaño máximo permitido para descarga.' },
+        { status: 413 }
+      );
+    }
+
     const rawContentType = (upstream.headers.get('content-type') || 'image/jpeg').split(';')[0].trim().toLowerCase();
-    if (!rawContentType.startsWith('image/') && rawContentType !== 'application/octet-stream') {
+    if (!ALLOWED_DOWNLOAD_MIMES.has(rawContentType)) {
       return NextResponse.json({ error: 'El recurso remoto no corresponde a una imagen válida' }, { status: 415 });
     }
 
@@ -99,6 +120,7 @@ export async function GET(request: NextRequest) {
       headers: {
         'Content-Type': rawContentType,
         'Content-Disposition': `attachment; filename="${cleanFilename}"; filename*=UTF-8''${encodeURIComponent(cleanFilename)}`,
+        'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
         'Access-Control-Allow-Origin': '*',
       },

@@ -67,17 +67,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No se pudo actualizar la tienda' }, { status: 500 });
     }
 
-    // Invalidar inmediatamente en memoria RAM y purgar Cloudflare si existe subdominio
+    // Invalidar inmediatamente en memoria RAM y purgar Cloudflare (subdominio + dominio propio)
     invalidateTenantCatalogCache(updatedTenant.id);
     if (updatedTenant.subdomain) {
       invalidateTenantCatalogCache(updatedTenant.subdomain);
-      await purgeCloudflareCache({
-        subdomain: updatedTenant.subdomain,
-        purgeAll: true,
-      });
     }
     if (updatedTenant.custom_domain) {
       invalidateTenantCatalogCache(updatedTenant.custom_domain);
+    }
+    if (updatedTenant.subdomain || updatedTenant.custom_domain) {
+      await purgeCloudflareCache({
+        subdomain: updatedTenant.subdomain || undefined,
+        customDomain: updatedTenant.custom_domain,
+        purgeAll: true,
+      });
     }
 
     return NextResponse.json({ success: true, tenant: updatedTenant });

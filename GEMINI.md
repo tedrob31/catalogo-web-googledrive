@@ -84,3 +84,14 @@ Antes de modificar cualquier funcionalidad o proponer cambios, consulta los docu
   * Si un stack entra en conflicto de enrutamiento o bloquea Portainer en Docker Swarm, la recuperación inmediata por terminal SSH es:
     `docker stack rm c4talogo_platform`
     *(Es 100% seguro y no causa pérdida de datos: la base de datos reside en Supabase Cloud y las fotos en Cloudflare R2)*.
+
+### 10. Seguridad en Producción (Cloudflare Edge, UFW, Turnstile y Rate Limiting)
+* **Borde en Cloudflare (`c4talogo.com`, plan Free):** Proxy naranja activo, **Bot Fight Mode** habilitado y **Rate Limiting Rule** (`60 req / 10s` por IP -> Block/Challenge) cubriendo exclusivamente `/api/*`, `/login`, `/reset-password` y `/modaadmin` (nunca `/` ni estáticos).
+* **Firewall del VPS (UFW en Contabo):** Puertos `80`/`443` restringidos en el VPS para aceptar tráfico únicamente desde las IPs de Cloudflare, bloqueando acceso directo a la IP del servidor.
+* **Cloudflare Turnstile en `/login`:** [src/app/api/auth/turnstile-config/route.ts](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/src/app/api/auth/turnstile-config/route.ts) expone `TURNSTILE_SITE_KEY` en runtime (pasado por [docker-compose.yml](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/docker-compose.yml)) hacia [src/components/auth/TurnstileWidget.tsx](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/src/components/auth/TurnstileWidget.tsx) y [src/app/login/page.tsx](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/src/app/login/page.tsx), enviando `captchaToken` a Supabase Auth (**Attack Protection** activado en Supabase). **PROHIBIDO** eliminar `https://challenges.cloudflare.com` de la CSP en [next.config.ts](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/next.config.ts).
+* **Rate Limiting por IP / Usuario en Backend ([src/lib/rate-limit.ts](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/src/lib/rate-limit.ts)):**
+  * `getClientIp()` prioriza `cf-connecting-ip`, luego `x-real-ip` y `x-forwarded-for`.
+  * Públicos por IP: `/api/download/` (`30/min` + `AbortSignal.timeout(15s)` + allowlist anti-SSRF) y `/api/analytics/track/` (`90/min` + tope de longitud en `path`/`title`).
+  * Privados por usuario: `/api/auth/google`, `/api/sync`, `/api/drive/folders`, `/api/config/check-subdomain`.
+* **RLS y Privilegios por Columna en Supabase:** Todas las tablas `public` tienen RLS habilitado; `google_integrations` mantiene `refresh_token`, `access_token` y `token_expires_at` revocados para `authenticated`/`anon` mediante `GRANT SELECT` explícito por columna.
+

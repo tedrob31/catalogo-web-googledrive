@@ -22,7 +22,12 @@ export function sanitizeInternalRedirect(
 
   try {
     const parsed = new URL(trimmed, 'https://c4talogo.com');
-    if (parsed.origin !== 'https://c4talogo.com') {
+    if (
+      parsed.origin !== 'https://c4talogo.com' ||
+      !parsed.pathname.startsWith('/') ||
+      parsed.pathname.startsWith('//') ||
+      parsed.pathname.includes('\\')
+    ) {
       return fallback;
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;

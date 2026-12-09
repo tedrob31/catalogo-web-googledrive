@@ -53,6 +53,10 @@ export default function AccountSecurityModal({
       if (updateError) {
         setError(updateError.message || 'Error al actualizar la contraseña');
       } else {
+        // Invalidar otras sesiones activas en otros dispositivos tras cambiar la contraseña
+        if (typeof supabase.auth.signOut === 'function') {
+          await supabase.auth.signOut({ scope: 'others' }).catch(() => {});
+        }
         setSuccess(
           '¡Contraseña asignada con éxito! Ahora puedes iniciar sesión tanto con tu cuenta de Google como ingresando tu correo y esta contraseña.'
         );
