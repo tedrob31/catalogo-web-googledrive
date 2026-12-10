@@ -1,9 +1,17 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 
+export type ActiveLanding = 'minimal' | 'classic' | 'neko';
+
 export interface SystemSettings {
-  active_landing: 'minimal' | 'classic';
+  active_landing: ActiveLanding;
   closed_beta_enabled: boolean;
   updated_at: string;
+}
+
+function normalizeActiveLanding(value: unknown): ActiveLanding {
+  if (value === 'classic') return 'classic';
+  if (value === 'neko') return 'neko';
+  return 'minimal';
 }
 
 const DEFAULT_SETTINGS: SystemSettings = {
@@ -50,8 +58,7 @@ export async function getSystemSettings(): Promise<SystemSettings> {
 
     for (const row of rows) {
       if (row.key === 'active_landing') {
-        const val = row.value === 'classic' ? 'classic' : 'minimal';
-        next.active_landing = val;
+        next.active_landing = normalizeActiveLanding(row.value);
       } else if (row.key === 'closed_beta_enabled') {
         next.closed_beta_enabled = row.value !== false && row.value !== 'false';
       }
@@ -81,7 +88,7 @@ export async function updateSystemSettings(
     const rowsToUpsert: Array<{ key: string; value: unknown; updated_at: string }> = [];
 
     if (partial.active_landing !== undefined) {
-      const landing = partial.active_landing === 'classic' ? 'classic' : 'minimal';
+      const landing = normalizeActiveLanding(partial.active_landing);
       rowsToUpsert.push({
         key: 'active_landing',
         value: landing,

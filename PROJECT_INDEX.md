@@ -1,109 +1,155 @@
 # C4TALOGO — Índice de Archivos y Mapa del Proyecto para IA
 
-Este documento sirve como el **índice maestro** y mapa de navegación para asistentes de IA (Antigravity, Gemini, Claude, Cursor) y desarrolladores humanos. Permite localizar de inmediato la responsabilidad de cada archivo y saber qué editar según el requerimiento.
+Este documento es el **mapa maestro** del repositorio para asistentes de IA (Antigravity, Gemini, Claude, Cursor) y desarrolladores. Permite localizar de inmediato la responsabilidad de cada archivo sin escanear todo el código.
+
+> **Regla de mantenimiento:** Cada vez que se cree, renombra, mueva o elimine un archivo, ruta API, librería, componente o script, actualizar este índice en el mismo cambio (ver `GEMINI.md` §12).
 
 ---
 
-## 1. Enrutamiento y Páginas (`src/app`)
+## 0. Guía Rápida: ¿Qué editar según lo que necesites?
 
-| Ruta del Archivo | Tipo | Responsabilidad / Descripción | Cuándo Modificar |
-| :--- | :--- | :--- | :--- |
-| `src/proxy.ts` | Proxy (ex Edge Middleware) | Enrutador maestro multi-tenant. Detecta si el hostname es `app.c4talogo.com` (Superadmin), `subdominio.c4talogo.com` (Storefront), dominio propio, o el dominio raíz. En Next 16 la convención `middleware` se renombró a `proxy`, y el export debe llamarse `proxy`. | Para añadir subdominios reservados, cambiar reglas de rewrite o cabeceras de caché Edge. |
-| `src/app/page.tsx` | Server Component | Landing page principal de `c4talogo.com`. Presenta la propuesta de valor SaaS, llamada a la acción (CTA) y login/registro. | Para cambiar textos comerciales, precios o diseño de la página de inicio. |
-| `src/app/login/page.tsx` | Client Component | Pantalla unificada de autenticación. Permite inicio de sesión con Google OAuth o Email/Contraseña vía Supabase Auth. | Para modificar el formulario de login, estilos o lógica de redirección post-login. |
-| `src/app/dashboard/page.tsx` | Client Component | Panel de control principal del comerciante / inquilino. Modularizado en pestañas: Google Drive, Diseño, Efectos, Subdominio y Storefront Builder. | Para orquestar nuevas pestañas o métricas en el panel del inquilino. |
-| `src/app/superadmin/page.tsx` | Client Component | Panel maestro accesible exclusivamente desde `app.c4talogo.com` para usuarios con rol `superadmin`. Gestiona todos los inquilinos, planes, estados y estadísticas globales. | Para añadir controles de facturación, suspensión o auditoría masiva de tiendas. |
-| `src/app/t/[subdomain]/[[...slug]]/page.tsx` | Server Component (ISR) | Renderizador del catálogo público para cada subdominio (ej. `juanstore.c4talogo.com/0-abrigos`). Carga los datos desde `catalog-db.ts` y revalida por demanda. | Para ajustar metadatos SEO dinámicos, títulos de página o lógica de rutas de tienda. |
-| `src/app/privacy/page.tsx` | Server Component | Política de Privacidad oficial con la cláusula legal obligatoria de *Limited Use* de Google API Services. | Para auditorías legales de Google OAuth o actualizaciones de términos de datos. |
-| `src/app/terms/page.tsx` | Server Component | Términos y Condiciones de Servicio de la plataforma SaaS. | Para actualizar condiciones comerciales o legales. |
-| `src/app/maintenance/page.tsx` | Server Component | Vista mostrada cuando una tienda está en mantenimiento o suspendida. | Para estilizar la pantalla de bloqueo de inquilinos. |
-| `src/app/modaadmin/page.tsx` | Server Component | Ruta heredada/legacy; redirige permanentemente a `/dashboard`. | No tocar; mantener para retrocompatibilidad. |
+| Si necesitas cambiar... | Empieza aquí |
+| :--- | :--- |
+| Enrutamiento por subdominio / dominio propio / bloqueos Edge | `src/proxy.ts`, `src/lib/tenant-host.ts` |
+| Seguridad, headers CSP, CORS o configuración Next.js | `next.config.ts`, `src/lib/rate-limit.ts`, `src/lib/safe-redirect.ts` |
+| Login, Turnstile, recuperación de contraseña o sesiones | `src/app/login/page.tsx`, `src/app/reset-password/page.tsx`, `src/components/auth/TurnstileWidget.tsx`, `src/components/dashboard/AccountSecurityModal.tsx` |
+| OAuth de Google Drive, cifrado de tokens o desconexión | `src/app/api/auth/google/*`, `src/lib/google-auth.ts`, `src/lib/oauth-state.ts`, `src/lib/token-crypto.ts`, `src/lib/drive-session.ts` |
+| Motor de sincronización Google Drive → R2 → Supabase | `src/lib/multitenant-sync.ts`, `src/app/api/sync/route.ts`, `src/lib/r2.ts` |
+| Gestor Web de fotos y carpetas (sin Drive) | `src/components/dashboard/WebMediaTab.tsx`, `src/lib/media-manager.ts`, `src/lib/media-utils.ts`, `src/app/api/media/*` |
+| Entrega de imágenes, CDN Cloudflare Resizing o descargas | `src/lib/cloudflare-images.ts`, `src/app/api/download/route.ts` |
+| Caché en RAM (`globalThis`), purga Cloudflare o Custom Hostnames | `src/lib/catalog-db.ts`, `src/lib/cloudflare.ts`, `src/lib/system-settings.ts` |
+| Catálogo público (grilla, carpetas, Lightbox, efectos) | `src/app/t/[subdomain]/[[...slug]]/page.tsx`, `src/components/CatalogView.tsx`, `src/components/PhotoCard.tsx`, `src/components/AlbumCard.tsx` |
+| Storefront Builder (bloques de portada) | `src/components/admin/StorefrontBuilder.tsx`, `src/components/storefront/*`, `src/app/api/storefront/route.ts` |
+| Panel del comerciante (`/dashboard`) y marca/subdominio/dominio propio | `src/app/dashboard/page.tsx`, `src/components/dashboard/*`, `src/app/api/config/route.ts` |
+| Panel maestro Superadmin (`app.c4talogo.com`) | `src/app/superadmin/page.tsx`, `src/app/api/superadmin/*` |
+| Analíticas y métricas de visitas | `src/app/api/analytics/*`, `src/lib/analytics-buffer.ts`, `src/components/AnalyticsDashboard.tsx` |
+| SEO dinámico (`robots.txt`, `sitemap.xml`, metadata) | `src/app/robots.ts`, `src/app/sitemap.ts`, `src/lib/seo.ts` |
+| Docker, Traefik, CI/CD o Firewall VPS | `Dockerfile`, `docker-compose.yml`, `.github/workflows/deploy.yml`, `scripts/vps-cloudflare-firewall.sh` |
+| Esquema SQL, RLS y migraciones Supabase | `supabase/migrations/*`, `supabase/schema.sql`, `src/types/database.types.ts` |
+
+---
+
+## 1. Enrutamiento y Páginas (`src/app` y `src/proxy.ts`)
+
+| Archivo | Tipo | Responsabilidad |
+| :--- | :--- | :--- |
+| `src/proxy.ts` | Edge Proxy (Next 16) | Enrutador multi-tenant (`app.c4talogo.com` → `/superadmin`, `[sub].c4talogo.com` / dominio propio → `/t/[subdomain]`). Bloquea `/t` y `/t/*` con `404` en todos los hosts. |
+| `src/app/layout.tsx` | Root Layout | Layout base, fuentes y estilos globales (`src/app/globals.css`). |
+| `src/app/page.tsx` | Server Component | Landing principal de `c4talogo.com` (alterna entre `LandingNeko`, `LandingMinimal` y `LandingClassic` vía `system-settings.ts`). |
+| `src/app/login/page.tsx` | Client Component | Login unificado (Email/Contraseña + Google OAuth + Cloudflare Turnstile + solicitud de recuperación de contraseña). |
+| `src/app/reset-password/page.tsx` | Client Component | Restablecimiento de contraseña vía PKCE/OTP; invoca `signOut({ scope: 'others' })` al actualizar. |
+| `src/app/dashboard/page.tsx` | Client Component | Panel de control del dueño de tienda (Drive, Gestor Web, Marca/SEO, Diseño, Efectos, Storefront, Analíticas, Historial). |
+| `src/app/superadmin/page.tsx` | Client Component | Panel maestro (`app.c4talogo.com`) exclusivo para `role = 'superadmin'` (tiendas, planes, whitelist, dominios propios, configuración global). |
+| `src/app/t/[subdomain]/[[...slug]]/page.tsx` | Server Component | Renderizador del catálogo público por subdominio o dominio propio con SEO dinámico y `loadTenantCatalog`. |
+| `src/app/robots.ts` / `src/app/sitemap.ts` | Dynamic Metadata | `robots.txt` (usa `loadTenantSeoMeta`) y `sitemap.xml` dinámicos por host. |
+| `src/app/privacy/page.tsx` / `src/app/terms/page.tsx` | Server Components | Política de Privacidad (cláusula *Limited Use* de Google) y Términos de Servicio. |
+| `src/app/maintenance/page.tsx` / `src/app/not-found.tsx` | Server Components | Pantallas de tienda suspendida/mantenimiento y 404. |
+| `src/app/modaadmin/page.tsx` | Server Component | Ruta legacy; redirige a `/dashboard`. |
 
 ---
 
 ## 2. API Routes (`src/app/api`)
 
+### Autenticación, OAuth y Provisioning
 | Endpoint | Archivo | Responsabilidad |
 | :--- | :--- | :--- |
-| `/api/sync` | `src/app/api/sync/route.ts` | Inicia o consulta un proceso de sincronización para el tenant autenticado. Crea el registro en `sync_logs` y ejecuta `runTenantSync`. |
-| `/api/status` | `src/app/api/status/route.ts` | Endpoint de polling para el dashboard. Devuelve el estado actual de sincronización, fotos procesadas y álbumes. |
-| `/api/config` | `src/app/api/config/route.ts` | Obtiene y actualiza la configuración del tenant (`tenant_configs` y `tenants.subdomain`) con validación de colisiones de subdominio. |
-| `/api/auth/google` | `src/app/api/auth/google/route.ts` | Genera la URL de consentimiento Google OAuth con scope `drive.readonly` para el tenant. |
-| `/api/auth/google/callback` | `src/app/api/auth/google/callback/route.ts` | Procesa el `code` de Google OAuth, obtiene `refresh_token` y `access_token`, y los almacena en `google_integrations`. |
-| `/api/drive/folders` | `src/app/api/drive/folders/route.ts` | Lista las carpetas disponibles en el Google Drive del usuario para seleccionar catálogo y portadas. |
-| `/api/covers` | `src/app/api/covers/route.ts` | Lista las fotos disponibles en la carpeta `_covers` o catálogo para asignar como portada de álbum. |
-| `/api/storefront` | `src/app/api/storefront/route.ts` | Guarda y recupera los bloques visuales configurados en el Storefront Builder (`tenant_configs.settings.storefront`). |
-| `/api/image` | `src/app/api/image/route.ts` | Endpoint seguro para generar URLs firmadas de Imgproxy para recursos específicos. |
-| `/api/health` | `src/app/api/health/route.ts` | Healthcheck para Docker, Traefik y monitoreo de uptime (retorna status 200). |
-| `/api/analytics` | `src/app/api/analytics/route.ts` | **GET** con el resumen de métricas del dashboard del inquilino. Invoca el RPC `get_tenant_analytics_summary` con el cliente admin (`service_role`) después de resolver el tenant desde la membresía del usuario autenticado. |
-| `/api/analytics/track` | `src/app/api/analytics/track/route.ts` | **POST anónimo** que recibe los eventos de visita del catálogo público. El tenant se resuelve desde el header `Host` con `resolveTenantIdFromHost` — **nunca** desde el cuerpo del request. Acumula en RAM y `analytics-buffer` vacía el lote contra Supabase con `service_role`. |
+| `/api/auth/login` | `src/app/api/auth/login/route.ts` | Endpoint auxiliar de sesión/login. |
+| `/api/auth/turnstile-config` | `src/app/api/auth/turnstile-config/route.ts` | Expone `TURNSTILE_SITE_KEY` en runtime al cliente `/login`. |
+| `/api/auth/google` | `src/app/api/auth/google/route.ts` | Inicia flujo Google OAuth (`drive.readonly`) con `state` firmado HMAC + cookie HttpOnly nonce. |
+| `/api/auth/google/callback` | `src/app/api/auth/google/callback/route.ts` | Valida `state`+nonce, intercambia `code` y guarda tokens cifrados (`encryptToken`) en `google_integrations`. |
+| `/api/auth/google/disconnect` | `src/app/api/auth/google/disconnect/route.ts` | Revoca el token ante Google OAuth y limpia `google_integrations`. |
+| `/api/tenant/auto-provision` | `src/app/api/tenant/auto-provision/route.ts` | Auto-aprovisiona tienda con rol `owner` para usuarios autorizados (sin correos `superadmin` hardcodeados). |
+
+### Configuración, Marca, Storefront y Sincronización Drive
+| Endpoint | Archivo | Responsabilidad |
+| :--- | :--- | :--- |
+| `/api/config` | `src/app/api/config/route.ts` | GET/POST de marca, diseño, subdominio y dominio propio (FQDN estricto, verificación Cloudflare active antes de redirigir, purga `subdomain` + `customDomain`). |
+| `/api/config/check-subdomain` | `src/app/api/config/check-subdomain/route.ts` | Verificación en vivo de disponibilidad de subdominio (con rate limit). |
+| `/api/storefront` | `src/app/api/storefront/route.ts` | GET/POST de bloques del Storefront Builder; purga `subdomain` + `customDomain`. |
+| `/api/sync` | `src/app/api/sync/route.ts` | POST inicia sincronización (`runTenantSync`), GET consulta estado, DELETE cancela sync en curso. |
+| `/api/drive/folders` | `src/app/api/drive/folders/route.ts` | Lista carpetas de Google Drive para elegir catálogo y portadas. |
+| `/api/covers` | `src/app/api/covers/route.ts` | Lista fotos candidatas para portada de álbumes. |
+| `/api/download` | `src/app/api/download/route.ts` | Proxy seguro de descarga de fotos (rate limit IP, solo `cdn.c4talogo.com` / R2 configurado, bloquea SVG, tope 25 MB, `nosniff`). |
+
+### Gestor Web de Medios (`/api/media/*`)
+| Endpoint | Archivo | Responsabilidad |
+| :--- | :--- | :--- |
+| `/api/media/source` | `src/app/api/media/source/route.ts` | Alterna fuente del catálogo entre `drive` e `internal` (Gestor Web). |
+| `/api/media/tree` | `src/app/api/media/tree/route.ts` | Devuelve el árbol completo de álbumes y fotos para el Gestor Web. |
+| `/api/media/albums` | `src/app/api/media/albums/route.ts` | Crea álbumes/carpetas en modo Gestor Web. |
+| `/api/media/albums/[id]` | `src/app/api/media/albums/[id]/route.ts` | Renombra, actualiza `cover_photo_r2_key` (validando prefijo `tenants/<id>/`) o elimina álbum en cascada. |
+| `/api/media/albums/reorder` | `src/app/api/media/albums/reorder/route.ts` | Guarda nuevo `order_index` de carpetas hermanas. |
+| `/api/media/photos/upload` | `src/app/api/media/photos/upload/route.ts` | Sube fotos a R2 validando firma binaria (magic bytes), MIME raster estricto y cuotas del plan. |
+| `/api/media/photos/[id]` | `src/app/api/media/photos/[id]/route.ts` | Edita o elimina una foto individual (BD + R2 con guarda de prefijo). |
+| `/api/media/photos/[id]/replace` | `src/app/api/media/photos/[id]/replace/route.ts` | Reemplaza el binario de una foto validando firma binaria/MIME y limpiando versión previa en R2. |
+| `/api/media/photos/bulk` | `src/app/api/media/photos/bulk/route.ts` | Acciones masivas (mover, eliminar) sobre múltiples fotos. |
+| `/api/media/publish` | `src/app/api/media/publish/route.ts` | Invalida caché RAM y purga Cloudflare tras cambios en Gestor Web. |
+
+### Analíticas, Superadmin y Utilidades
+| Endpoint | Archivo | Responsabilidad |
+| :--- | :--- | :--- |
+| `/api/analytics` | `src/app/api/analytics/route.ts` | GET resumen de visitas/visitantes únicos del tenant autenticado vía RPC `get_tenant_analytics_summary`. |
+| `/api/analytics/track` | `src/app/api/analytics/track/route.ts` | POST anónimo de métricas; resuelve `tenant_id` exclusivamente desde el header `Host`. |
+| `/api/superadmin/tenants` | `src/app/api/superadmin/tenants/route.ts` | Lista global de tenants y métricas para `/superadmin`. |
+| `/api/superadmin/tenants/create` | `src/app/api/superadmin/tenants/create/route.ts` | Alta manual de tienda + usuario por superadmin. |
+| `/api/superadmin/tenants/update` | `src/app/api/superadmin/tenants/update/route.ts` | Cambia estado (`active`/`suspended`/`trial`) o plan; invalida RAM y purga Cloudflare (`subdomain` + `customDomain`). |
+| `/api/superadmin/tenants/custom-domain` | `src/app/api/superadmin/tenants/custom-domain/route.ts` | Habilita/deshabilita `custom_domain_enabled` y gestiona dominio propio desde superadmin. |
+| `/api/superadmin/tenants/delete` | `src/app/api/superadmin/tenants/delete/route.ts` | Baja total: revoca tokens Google OAuth, limpia R2, elimina Custom Hostname en Cloudflare, borra tenant, whitelist y usuario auth. |
+| `/api/superadmin/whitelist` | `src/app/api/superadmin/whitelist/route.ts` | GET/POST/DELETE de correos autorizados y PATCH de `closed_beta_enabled` (invalida `system-settings`). |
+| `/api/superadmin/settings` | `src/app/api/superadmin/settings/route.ts` | Configuración global de la plataforma (`active_landing`, etc.). |
+| `/api/health` | `src/app/api/health/route.ts` | Healthcheck HTTP 200 para Docker Swarm y monitoreo. |
+| `/api/image`, `/api/setup` | `src/app/api/image/route.ts`, `src/app/api/setup/route.ts` | Rutas heredadas/auxiliares (legacy). |
 
 ---
 
 ## 3. Bibliotecas de Lógica de Negocio (`src/lib`)
 
-| Archivo | Responsabilidad Primaria |
+| Archivo | Responsabilidad |
 | :--- | :--- |
-| `src/lib/multitenant-sync.ts` | **El Motor Central de Sincronización**. Pre-carga en RAM, verificación de integridad en Cloudflare R2 (self-healing), comparación por hash `md5Checksum`, orden natural de álbumes, detección de bajas/eliminaciones y purga en Cloudflare. |
-| `src/lib/catalog-db.ts` | Carga y ensambla el árbol jerárquico de álbumes y fotos para el Storefront público (`loadTenantCatalog`). Excluye carpetas privadas (`_covers`), unifica URLs de imágenes para apertura a 0ms en Lightbox. |
-| `src/lib/imgproxy.ts` | Generador de URLs firmadas criptográficamente con HMAC-SHA256 (`generateSignedImgproxyUrl`). Contiene perfiles: `thumbnail`, `catalog` (1080px), `cover` (500x500). |
-| `src/lib/r2.ts` | Cliente S3 adaptado a Cloudflare R2. Proporciona `uploadBufferToR2`, `deleteObjectFromR2`, `checkObjectExistsInR2` y `getR2PublicDomain`. |
-| `src/lib/google-auth.ts` | Cliente oficial de Google APIs para OAuth 2.0. Genera URLs de consentimiento y renueva `access_token` automáticamente con `refresh_token`. |
-| `src/lib/cloudflare.ts` | Purga automatizada de caché en Cloudflare CDN por URLs específicas o purga total por Hostname. |
-| `src/lib/types.ts` | Tipos TypeScript principales del dominio: `PhotoItem`, `Album`, `CacheStructure`, `AppConfig`. |
-| `src/lib/utils.ts` | Funciones utilitarias como `slugify` (conversión de títulos a slugs limpios para URLs). |
-| `src/lib/tenant-host.ts` | Traduce un header `Host` a la clave canónica de un tenant (el subdominio, o el hostname completo si es dominio propio). Función pura, sin dependencias. Rechaza el dominio raíz, los subdominios reservados, IPs y dominios de infraestructura. Valida con una regex estricta porque la clave se interpola en un filtro PostgREST. |
-| `src/lib/tenant-resolver.ts` | `resolveTenantIdFromHost`: resuelve el `id` del tenant desde el Host consultando `tenants` por `subdomain` o `custom_domain` con `status = 'active'`. Cachea aciertos **y fallos** en memoria (5 min, máximo 500 entradas) para no golpear la base en cada beacon. |
-| `src/lib/supabase/client.ts` | Cliente Supabase para Browser / React Components (`createBrowserClient`). |
-| `src/lib/supabase/server.ts` | Cliente Supabase para Server Components y Route Handlers (`createServerClient` con cookies). |
-| `src/lib/supabase/admin.ts` | Cliente Supabase con privilegios `service_role` (`createAdminClient`) para operaciones internas del motor de sincronización. |
-| `src/lib/sync-engine.ts` | *[DEPRECADO / STUB]* Motor mono-usuario anterior. No utilizar. |
-| `src/lib/drive.ts` | *[DEPRECADO / STUB]* Cliente Drive mono-usuario anterior. No utilizar. |
+| `src/lib/multitenant-sync.ts` | Motor espejo Google Drive → RAM → R2 → Supabase (self-healing, `md5Checksum`, orden natural, allowlist MIME raster, tope 15 MB/archivo, cuotas `maxPhotos`/`maxBytes`, guarda de prefijo R2). |
+| `src/lib/catalog-db.ts` | Carga árbol público (`loadTenantCatalog`) y metadatos SEO (`loadTenantSeoMeta`) con caché RAM 12h anclada en `globalThis`. |
+| `src/lib/cloudflare-images.ts` | Constructor de URLs de Cloudflare Image Resizing (`cdn.c4talogo.com/cdn-cgi/image/...`, perfiles `grid`, `cover`, `catalog`/`lightbox`). |
+| `src/lib/cloudflare.ts` | Cola de purga por batching (debounce 1500ms, retry 429) y gestión de Custom Hostnames (`registerCustomHostnameInCloudflare`, `isCustomHostnameActiveInCloudflare`, `removeCustomHostnameFromCloudflare` con coincidencia exacta). |
+| `src/lib/r2.ts` | Cliente S3 para Cloudflare R2 (`uploadBufferToR2`, `deleteObjectFromR2`, `deleteObjectsFromR2`, `deleteTenantPrefixFromR2`, `checkObjectExistsInR2`). |
+| `src/lib/media-manager.ts` | Lógica compartida del Gestor Web (auth de tenant, recálculo de cuotas, limpieza en R2 con filtro estricto de prefijo `tenants/<id>/`). |
+| `src/lib/media-utils.ts` | Utilidades puras de medios (`resolveSafeRasterMimeType`, `isSupportedImageUpload`, `buildImmutableR2PhotoKey`, `buildUniqueSiblingSlug`). |
+| `src/lib/image-dimensions.ts` | Lectura de cabeceras binarias en RAM (PNG, JPEG, WebP, GIF, AVIF) sin Sharp; usado también como validación magic-bytes. |
+| `src/lib/google-auth.ts` / `src/lib/drive-session.ts` | Cliente OAuth2 de Google Drive, refresh automático, validación de scope `drive.readonly` y vigencia de sesión. |
+| `src/lib/oauth-state.ts` | Firma HMAC-SHA256 + nonce de `state` OAuth (`OAUTH_STATE_SECRET`) y `resolveSafeAppOrigin`. |
+| `src/lib/token-crypto.ts` | Cifrado autenticado AES-256-GCM en reposo para tokens OAuth (`TOKEN_ENCRYPTION_KEY`). |
+| `src/lib/safe-redirect.ts` | Sanitización de redirecciones internas (`sanitizeInternalRedirect`) y enlaces (`sanitizeSafeHref`). |
+| `src/lib/rate-limit.ts` | Rate limiting en memoria por IP/usuario y `getClientIp` (prioriza `cf-connecting-ip`). |
+| `src/lib/tenant-host.ts` / `src/lib/tenant-resolver.ts` | Extracción y validación estricta (`isValidTenantKey`) del host + resolución cacheada a `tenant_id`. |
+| `src/lib/subdomain-validation.ts` | Normalización y validación de formato/palabras reservadas para subdominios. |
+| `src/lib/analytics-buffer.ts` | Acumulador en RAM y flush por lotes de visitas/visitantes únicos hacia Supabase. |
+| `src/lib/system-settings.ts` | Lectura/escritura de `public.system_settings` con caché 30s en `globalThis` e `invalidateSystemSettingsCache`. |
+| `src/lib/seo.ts` / `src/lib/storefront.ts` / `src/lib/photo-layout.ts` / `src/lib/theme-presets.ts` | Helpers de SEO, tipos/defaults de Storefront, layout adaptativo de fotos y presets visuales. |
+| `src/lib/supabase/client.ts`, `server.ts`, `admin.ts` | Clientes Supabase para browser (`anon`/`authenticated`), SSR (cookies) y servidor (`service_role`). |
+| `src/lib/types.ts` / `src/lib/utils.ts` / `src/types/database.types.ts` | Tipos del dominio, utilidades (`slugify`) y tipos generados de Supabase. |
+| `src/lib/imgproxy.ts`, `cache.ts`, `config.ts`, `drive.ts`, `status.ts`, `sync-engine.ts` | *[LEGACY / DEPRECADO]* Restos de la versión mono-usuario o Imgproxy anterior; no usar en módulos nuevos. |
 
 ---
 
 ## 4. Componentes UI (`src/components`)
 
-### Componentes del Catálogo Público:
-* `CatalogView.tsx`: Vista interactiva del catálogo responsive. Gestiona navegación por migas de pan (breadcrumbs), búsqueda en tiempo real, grilla y apertura de Lightbox.
-* `PhotoCard.tsx`: Tarjeta de foto con imagen WebP optimizada de Next.js (`fill`, `sizes`, `loading="lazy"`), efecto hover y placeholder.
-* `AlbumCard.tsx`: Tarjeta de carpeta con portada personalizada (`folderCovers`) o icono por defecto.
-* `SeasonalEffects.tsx` & `ClickEffects.tsx`: Efectos visuales interactivos configurables por el comerciante (nieve, confeti, corazones, etc.).
-
-### Componentes Modulares del Dashboard (`src/components/dashboard`):
-* `DashboardHeader.tsx`: Cabecera del panel con selector de tenant, estado del plan y botón de cerrar sesión.
-* `DashboardMetrics.tsx`: Tarjetas de estadísticas (Fotos consumidas vs cuota del plan, almacenamiento, estado de Drive).
-* `DriveTab.tsx`: Flujo de 3 pasos: (1) Conexión OAuth Google Drive, (2) Selección de carpeta Catálogo y Portadas con buscador, (3) Asignación visual jerárquica de portadas a álbumes con botón de guardar cambios.
-* `CoverSelectorModal.tsx`: Modal para elegir una foto como portada entre las fotos de portadas o del catálogo.
-* `DesignTab.tsx`: Configuración de temas claro/oscuro, color primario y tipografía.
-* `BrandingTab.tsx`: Configuración de subdominio, título de la tienda, logo y WhatsApp de pedidos.
-* `EffectsTab.tsx`: Activación y prueba de efectos interactivos para la tienda.
-* `HistoryTab.tsx`: Tabla de historial de sincronizaciones con logs de errores y fotos procesadas.
-
-### Storefront Builder (`src/components/storefront` y `src/components/admin`):
-* `StorefrontBuilder.tsx`: Editor drag-and-drop para diseñar la página de inicio de la tienda con bloques modulares.
-* `StorefrontView.tsx`: Renderizador dinámico de los bloques del Storefront.
-* Bloques: `HeroBanner.tsx`, `CategoryCarousel.tsx`, `PromoGrid.tsx`, `ClassicGrid.tsx`, `RichTextBlock.tsx`.
+- **Catálogo público**: `CatalogView.tsx`, `PhotoCard.tsx`, `AlbumCard.tsx`, `SeasonalEffects.tsx`, `ClickEffects.tsx`, `ClientGatekeeper.tsx`, `AnalyticsDashboard.tsx`.
+- **Auth**: `auth/TurnstileWidget.tsx`.
+- **Landing**: `landing/LandingNeko.tsx`, `landing/LandingMinimal.tsx`, `landing/LandingClassic.tsx`.
+- **Dashboard (`dashboard/`)**: `DashboardHeader.tsx`, `DashboardSidebar.tsx`, `DashboardStatusStrip.tsx`, `MediaSourceSwitcher.tsx`, `DriveTab.tsx`, `WebMediaTab.tsx`, `BrandingTab.tsx`, `DesignTab.tsx`, `EffectsTab.tsx`, `HistoryTab.tsx`, `CoverSelectorModal.tsx`, `AccountSecurityModal.tsx`, `ShellConfirmModal.tsx`, `ShellToast.tsx`, `NekoParadeStage.tsx`.
+- **Storefront (`admin/` y `storefront/`)**: `admin/StorefrontBuilder.tsx`, `storefront/StorefrontView.tsx`, `HeroBanner.tsx`, `CategoryCarousel.tsx`, `PromoGrid.tsx`, `ClassicGrid.tsx`, `RichTextBlock.tsx`.
 
 ---
 
-## 5. Infraestructura y DevOps
+## 5. Infraestructura, Seguridad, Scripts y Tests
 
 | Archivo | Rol |
 | :--- | :--- |
-| `docker-compose.yml` | Despliegue en Docker Swarm / Portainer. Define el servicio `backend_api`, red `r4tlabsnet`, límites de recursos (4 CPU, 4GB RAM) y reglas de Traefik v3 (`Host('c4talogo.com') \|\| HostRegexp('.*\\.c4talogo\\.com')`). |
-| `Dockerfile` | Multi-stage build optimizado (`base`, `deps`, `builder`, `manager`) sobre Alpine con soporte para `libc6-compat` y ejecución de Next.js Standalone. |
-| `.github/workflows/deploy.yml` | Pipeline de CI/CD en GitHub Actions. Se dispara con `push` a `main`, tags `v*` o `workflow_dispatch`. Construye y publica **dos** imágenes en GitHub Container Registry (`ghcr.io`): el target por defecto con tags `latest` + `sha-<hash>`, y `target: manager` con `:manager` + `:<branch>` (o sea `:main`). El `image:` de `docker-compose.yml` consume justamente `:main`, así que **cada push a `main` sobrescribe la imagen que despliega Portainer**. |
-| `tests/tenant-host.test.mjs` | Regresiones de la resolución de tenant por Host. Se ejecuta con `npm test` (Node 22 con `--experimental-strip-types`, sin bundler). Incluye una alarma estática sobre el orden de argumentos de `recordMetricEvent`: si falta el primer argumento, `tsc` y `next build` **no** lo detectan y las métricas se pierden en silencio. |
-
----
-
-## 6. Reglas de Oro para Asistentes de IA (Antigravity & Otros)
-
-1. **Nunca usar Sharp en el servidor**: No importar `sharp` ni procesar imágenes binarias en Next.js. El flujo obligatorio es: Google Drive -> Memory Buffer -> Cloudflare R2 -> Imgproxy.
-2. **Claves de R2 siempre relativas e inmutables**: Almacenar en base de datos la clave relativa `tenants/${tenantId}/${folderType}/${cleanName}-${fileId}-${hash}.${ext}`. Nunca almacenar URLs absolutas en Postgres.
-3. **Firmas de Imgproxy solo en el Backend**: `generateSignedImgproxyUrl` solo debe llamarse en Server Components, Server Actions o APIs, nunca exponer `IMGPROXY_KEY` ni `IMGPROXY_SALT` en el cliente.
-4. **Respetar la arquitectura Multi-Tenant**: Cada consulta a la base de datos debe filtrar por `tenant_id` o confiar en las políticas RLS de Supabase.
-5. **Auto-curación en Sincronización**: Al modificar `multitenant-sync.ts`, siempre preservar la pre-carga en memoria (`Map`), la comparación precisa por `md5Checksum` y la auto-recuperación si R2 está vacío.
-6. **El tenant nunca lo declara el cliente**: En cualquier endpoint anónimo, el `tenant_id` se resuelve en el servidor desde el header `Host` (`resolveTenantIdFromHost`), nunca desde el cuerpo del request ni desde un query param. Un `tenant_id` que llega del cliente permite inflar métricas o escribir en la tienda de otro inquilino. Si un endpoint o un RPC recibe el tenant como parámetro, ese parámetro es una vulnerabilidad hasta que se valide contra `private.has_tenant_access`.
-7. **No exponer RPC de Postgres a `anon` sin necesidad**: Antes de dejar `EXECUTE` para `PUBLIC`, `anon` o `authenticated`, verificar quién llama de verdad. En este proyecto el navegador **no** invoca RPCs: todo pasa por rutas de Next.js con el cliente admin (`service_role`). Una función `SECURITY DEFINER` corre como su dueño y **saltea RLS**, así que un grant de más equivale a abrir la tabla.
+| `Dockerfile` / `.dockerignore` | Multi-stage Alpine; producción construye y ejecuta `target: runner` (`USER nextjs`, standalone sin código fuente ni `devDependencies`). |
+| `docker-compose.yml` | Stack Docker Swarm (`c4talogo_platform`), red `r4tlabsnet`, routers Traefik v3 (`priority=100` para `*.c4talogo.com`, `priority=1` fallback dominios propios). |
+| `.github/workflows/deploy.yml` | CI/CD en push a `main`: `npm audit` + `npm test` + `npm run test:ui` + build/push de `target: runner` a `ghcr.io`. |
+| `scripts/vps-cloudflare-firewall.sh` | Firewall `DOCKER-USER` (IPv4 + IPv6) solo Cloudflare en puertos `80`/`443` con validación previa y modo `rollback`. |
+| `scripts/setup-swap.sh` | Utilidad de swap para el VPS. |
+| `supabase/migrations/*.sql` | Historial versionado de migraciones aplicadas en Supabase (incl. `20261209160232` y `20261209162501` de la auditoría 2026-12). |
+| `odd/tasks/security-audit-2026-12-remediation.md` | Registro completo de remediación y verificaciones de la auditoría de seguridad 2026-12. |
+| `tests/*.test.mjs` | Suite offline Node (`npm test`): `design-invariants`, `media-manager`, `oauth-security`, `seo`, `tenant-host`, `token-crypto`. |
+| `tests/ui/*.test.tsx` | Suite Vitest + Testing Library (`npm run test:ui`): `analytics`, `panel`, `password-recovery`, `photo-layout`, `seo-helpers`, `shell-feedback`, `web-media`. |

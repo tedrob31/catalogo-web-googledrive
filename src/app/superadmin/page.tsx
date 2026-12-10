@@ -87,7 +87,7 @@ export default function SuperAdminDashboard() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
 
   // Configuración de Portada Principal
-  const [activeLanding, setActiveLanding] = useState<'minimal' | 'classic'>('minimal');
+  const [activeLanding, setActiveLanding] = useState<'minimal' | 'classic' | 'neko'>('minimal');
   const [savingLanding, setSavingLanding] = useState(false);
 
   // Whitelist / Fase Beta
@@ -335,7 +335,7 @@ export default function SuperAdminDashboard() {
     setLoading(false);
   }
 
-  async function handleSwitchLanding(type: 'minimal' | 'classic') {
+  async function handleSwitchLanding(type: 'minimal' | 'classic' | 'neko') {
     setSavingLanding(true);
     try {
       const res = await fetch('/api/superadmin/settings', {
@@ -345,12 +345,13 @@ export default function SuperAdminDashboard() {
       });
       if (res.ok) {
         setActiveLanding(type);
-        pushToast(
-          'ok',
-          type === 'minimal'
-            ? 'Portada cambiada a Minimalista e Informativa.'
-            : 'Portada cambiada a SaaS Comercial Completo.'
-        );
+        const label =
+          type === 'neko'
+            ? 'Neko 3D Interactiva'
+            : type === 'minimal'
+              ? 'Minimalista e Informativa'
+              : 'SaaS Comercial Completo';
+        pushToast('ok', `Portada cambiada a ${label}.`);
       } else {
         pushToast('error', 'Error al actualizar la portada.');
       }
@@ -798,6 +799,27 @@ export default function SuperAdminDashboard() {
               <button
                 type="button"
                 disabled={savingLanding}
+                onClick={() => handleSwitchLanding('neko')}
+                className={`w-full cursor-pointer rounded-md border p-3.5 text-left transition ${
+                  activeLanding === 'neko'
+                    ? 'border-shell-accent bg-shell-accent/10'
+                    : 'border-shell-line bg-shell-raised hover:border-shell-line-strong'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-shell-ink">Neko 3D Interactiva</span>
+                  <span className="rounded border border-shell-accent/40 px-1.5 py-0.5 text-[10px] font-semibold text-shell-accent">
+                    {activeLanding === 'neko' ? 'Activa' : 'Nueva'}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-shell-muted">
+                  Intro MIAU MIAU + gato pixelado 3D + cabeza Halftone interactiva con contenido minimalista.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                disabled={savingLanding}
                 onClick={() => handleSwitchLanding('minimal')}
                 className={`w-full cursor-pointer rounded-md border p-3.5 text-left transition ${
                   activeLanding === 'minimal'
@@ -808,7 +830,7 @@ export default function SuperAdminDashboard() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-semibold text-shell-ink">Minimalista e Informativa</span>
                   <span className="rounded border border-shell-accent/40 px-1.5 py-0.5 text-[10px] font-semibold text-shell-accent">
-                    {activeLanding === 'minimal' ? 'Activa' : 'Beta'}
+                    {activeLanding === 'minimal' ? 'Activa' : 'Anterior'}
                   </span>
                 </div>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-shell-muted">
