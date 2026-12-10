@@ -132,7 +132,7 @@ Este documento es el **mapa maestro** del repositorio para asistentes de IA (Ant
 
 ## 4. Componentes UI (`src/components`)
 
-- **Catálogo público**: `CatalogView.tsx`, `PhotoCard.tsx`, `AlbumCard.tsx`, `SeasonalEffects.tsx`, `ClickEffects.tsx`, `ClientGatekeeper.tsx`, `AnalyticsDashboard.tsx`.
+- **Catálogo público**: `CatalogView.tsx`, `CatalogNotFound.tsx`, `PhotoCard.tsx`, `AlbumCard.tsx`, `SeasonalEffects.tsx`, `ClickEffects.tsx`, `ClientGatekeeper.tsx`, `AnalyticsDashboard.tsx`.
 - **Auth**: `auth/TurnstileWidget.tsx`.
 - **Landing**: `landing/LandingNeko.tsx`, `landing/LandingMinimal.tsx`, `landing/LandingClassic.tsx`.
 - **Dashboard (`dashboard/`)**: `DashboardHeader.tsx`, `DashboardSidebar.tsx`, `DashboardStatusStrip.tsx`, `MediaSourceSwitcher.tsx`, `DriveTab.tsx`, `WebMediaTab.tsx`, `BrandingTab.tsx`, `DesignTab.tsx`, `EffectsTab.tsx`, `HistoryTab.tsx`, `CoverSelectorModal.tsx`, `AccountSecurityModal.tsx`, `ShellConfirmModal.tsx`, `ShellToast.tsx`, `NekoParadeStage.tsx`.

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { loadTenantCatalog } from '@/lib/catalog-db';
 import { getCanonicalStorefrontOrigin } from '@/lib/seo';
 import CatalogView from '@/components/CatalogView';
+import CatalogNotFound from '@/components/CatalogNotFound';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -79,17 +80,7 @@ export default async function TenantCatalogPage({ params }: Props) {
   const payload = await loadTenantCatalog(subdomain, slug);
 
   if (!payload) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 text-gray-800 p-6 text-center">
-        <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-2xl font-bold mb-4">
-          !
-        </div>
-        <h1 className="text-2xl font-extrabold mb-2">Catálogo No Encontrado</h1>
-        <p className="text-gray-600 max-w-md">
-          El catálogo con el subdominio <strong className="text-black">"{subdomain}"</strong> no existe o se encuentra temporalmente inactivo.
-        </p>
-      </div>
-    );
+    return <CatalogNotFound subdomain={subdomain} />;
   }
 
   // Redirección Automática si el inquilino tiene dominio propio activo y configuró redirigir
