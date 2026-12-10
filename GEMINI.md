@@ -95,3 +95,30 @@ Antes de modificar cualquier funcionalidad o proponer cambios, consulta los docu
   * Privados por usuario: `/api/auth/google`, `/api/sync`, `/api/drive/folders`, `/api/config/check-subdomain`.
 * **RLS y Privilegios por Columna en Supabase:** Todas las tablas `public` tienen RLS habilitado; `google_integrations` mantiene `refresh_token`, `access_token` y `token_expires_at` revocados para `authenticated`/`anon` mediante `GRANT SELECT` explícito por columna.
 
+### 11. Checklist de Seguridad Obligatorio para Nuevos Módulos (Post-Auditoría 2026-12)
+Al crear o modificar cualquier tabla, endpoint API o flujo nuevo, **siempre** cumplir estas invariantes:
+* **Supabase, RLS y Privilegios Mínimos:**
+  * Toda tabla nueva en `public` debe habilitar RLS (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY`), ejecutar `REVOKE ALL ON TABLE ... FROM anon, authenticated;` y otorgar únicamente el `GRANT SELECT` mínimo que realmente necesite el browser.
+  * **PROHIBIDO** permitir `INSERT`/`UPDATE`/`DELETE` directo desde el cliente sobre `tenants`, `photos`, `sync_logs`, `tenant_users`, `platform_whitelist`, `system_settings` o `tenant_page_metrics`. Toda mutación sensible va por Route Handler autenticado con `createAdminClient()`, derivando siempre `tenant_id` desde `tenant_users` (nunca desde el `body` o query params).
+  * **Cero correos `superadmin` hardcodeados** en código ni en triggers SQL; los roles `superadmin` se administran explícitamente en `public.tenant_users`.
+* **Cloudflare R2, Uploads y Descargas:**
+  * Toda clave en R2 debe comenzar por `tenants/${tenantId}/` sin `..`, validada tanto en backend antes de borrar/guardar como mediante restricciones `CHECK` en Postgres (`photos_r2_key_tenant_prefix`, `albums_cover_r2_key_tenant_prefix`).
+  * Todo upload/reemplazo web debe exigir firma binaria válida (`extractImageDimensionsFromBuffer`) y MIME raster estricto (`resolveSafeRasterMimeType`), rechazando siempre `image/svg+xml` y `text/html` incluso con extensión `.jpg`.
+  * Todo proceso que descargue archivos externos (Drive, `/api/download`) debe imponer allowlist de host/MIME, timeout (`AbortSignal.timeout`) y tope de tamaño en bytes antes de cargar en RAM.
+* **Auth, Tokens OAuth, Dominios y Redirecciones:**
+  * Tokens de terceros cifrados en reposo con `encryptToken`/`decryptToken` (`TOKEN_ENCRYPTION_KEY`) y revocados al desconectar o dar de baja un tenant; firmar `state` OAuth con `OAUTH_STATE_SECRET` dedicado.
+  * Al cambiar o restablecer contraseña, invalidar otras sesiones con `supabase.auth.signOut({ scope: 'others' })`.
+  * Toda redirección interna pasa por `sanitizeInternalRedirect` (validando post-`new URL()` contra `/..//...`).
+  * Dominios propios (`custom_domain`): validación estricta FQDN + `isValidTenantKey()`, coincidencia exacta de hostname antes de eliminar en Cloudflare (`removeCustomHostnameFromCloudflare`), y verificación de estado `active` en Cloudflare antes de activar `redirect_to_custom_domain`.
+  * Toda mutación de configuración/storefront/tenant debe invalidar caché RAM (`globalThis`) y purgar Cloudflare pasando `subdomain` **y** `customDomain`.
+* **Contenedor, CSP y Red:**
+  * Producción construye y ejecuta siempre el stage `runner` no-root (`USER nextjs`) en [Dockerfile](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/Dockerfile) y [deploy.yml](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/.github/workflows/deploy.yml).
+  * No exponer dominios internos/heredados (`r4tlabs.com`, `img.c4talogo.com`) en CSP ([next.config.ts](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/next.config.ts)) ni en allowlists públicos; solo `cdn.c4talogo.com`.
+  * En el VPS, puertos `80`/`443` permanecen cerrados a acceso directo vía UFW + `DOCKER-USER` ([vps-cloudflare-firewall.sh](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/scripts/vps-cloudflare-firewall.sh)).
+
+### 12. Mantenimiento Vivo del Mapa de Archivos (`PROJECT_INDEX.md`)
+* [PROJECT_INDEX.md](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/PROJECT_INDEX.md) es el índice maestro de ubicación de archivos del repositorio.
+* **Regla obligatoria:** Siempre que crees, renombres, muevas o elimines un archivo relevante (página, ruta `/api/*`, librería en `src/lib/`, componente, script en `scripts/`, migración en `supabase/migrations/` o archivo de test), **actualiza `PROJECT_INDEX.md` en el mismo cambio** para mantener el mapa sincronizado con el código real y evitar que futuros agentes tengan que escanear todo el proyecto.
+
+
+

@@ -77,6 +77,8 @@
 
 ## 🔍 Verificaciones Externas del Dueño (Dashboards / VPS — `NEEDS-VALIDATION.md`)
 
-1. **Supabase Auth (Dashboard > Authentication)**: Confirmar que **Confirm email** y **Secure email change** están activos.
-2. **Supabase Attack Protection + Portainer**: Confirmar que `TURNSTILE_SITE_KEY` está definido en el stack de Portainer y que **Attack Protection (Cloudflare Turnstile)** está activado en Supabase Auth.
-3. **VPS Contabo (UFW + Traefik)**: Confirmar que los puertos `80`/`443` del VPS solo aceptan IPs de Cloudflare (para garantizar integridad de `cf-connecting-ip`) y revisar la configuración estática de Traefik (`forwardedHeaders`).
+1. **Supabase Auth (Dashboard > Authentication)**: ✅ **Verificado (2026-12-09)** — `Confirm email` ON, `Secure email change` ON, `Allow manual linking` OFF, `Allow anonymous sign-ins` OFF, `Prevent use of leaked passwords` ON.
+2. **Supabase Attack Protection + Portainer**: ✅ **Verificado (2026-12-09)** — Turnstile activado en Supabase Auth con su captcha secret y `OAUTH_STATE_SECRET` + `TURNSTILE_SITE_KEY` desplegados en Portainer.
+3. **VPS Contabo (UFW + Docker Swarm `DOCKER-USER`)**: ✅ **Verificado y persistente (2026-12-09)** — UFW actualizado con rangos oficiales de Cloudflare (IPv4 + IPv6) en `80,443/tcp` (`22/tcp` intacto), `/usr/local/sbin/cf-firewall.sh` activo en `DOCKER-USER` (15 rangos IPv4 + 7 IPv6 + `DROP` directo) y programado en `@reboot` vía `crontab` (espejo en `scripts/vps-cloudflare-firewall.sh`).
+4. **Limpieza adicional post-deploy (lista para el próximo push)**:
+   - Eliminados los dominios heredados `img.c4talogo.com` y `imgproxy.r4tlabs.com` de la CSP (`next.config.ts`) y del allowlist de `/api/download` (`src/app/api/download/route.ts`), dejando únicamente `cdn.c4talogo.com`.

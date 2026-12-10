@@ -19,14 +19,11 @@ const ALLOWED_DOWNLOAD_MIMES = new Set([
 function getConfiguredMediaHosts(): Set<string> {
   const hosts = new Set<string>([
     'cdn.c4talogo.com',
-    'img.c4talogo.com',
-    'imgproxy.r4tlabs.com',
   ]);
 
   for (const envVal of [
     process.env.R2_PUBLIC_DOMAIN,
     process.env.NEXT_PUBLIC_CDN_URL,
-    process.env.IMGPROXY_URL,
   ]) {
     if (!envVal) continue;
     try {
