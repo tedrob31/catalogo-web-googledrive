@@ -327,32 +327,27 @@ export default function DriveTab({
   return (
     <div className="space-y-6">
       {/* Hero Title & Workflow Intro */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-shell-accent/35 bg-shell-accent/15 px-3 py-1 font-mono text-[11px] font-bold text-shell-accent">
-            <span aria-hidden="true">🐱</span>
-            <span>FLUJO AUTOMÁTICO DRIVE → CATÁLOGO WEB</span>
+          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-shell-line-strong bg-shell-raised px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-shell-ink-soft">
+            <span className="h-1.5 w-1.5 rounded-full bg-shell-accent" aria-hidden="true" />
+            <span>Flujo automático Drive → Catálogo web</span>
           </div>
-          <h1 className="text-[22px] font-extrabold tracking-tight text-shell-ink sm:text-[26px]">
+          <h1 className="text-[22px] font-extrabold tracking-tight text-shell-ink sm:text-[25px]">
             Sincronización con Google Drive
           </h1>
           <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-shell-ink-soft">
-            Vincula tu cuenta, elige la carpeta del catálogo y tus portadas. Tu tienda web replica la estructura automáticamente en solo lectura.
+            Conecta tu cuenta y elige la carpeta principal de tu catálogo. Tus subcarpetas se publicarán automáticamente como álbumes.
           </p>
-        </div>
-
-        <div className="neko-card flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 font-mono text-[11px] text-shell-ink-soft">
-          <span className="text-shell-accent" aria-hidden="true">●</span>
-          <span>Solo lectura · 0 riesgo en tu Drive</span>
         </div>
       </div>
 
-      {/* ---------- Guided 3-Step Pipeline Cards ---------- */}
-      <section aria-label="Configuración de Google Drive en 3 pasos">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      {/* ---------- Configuración en 2 pasos unificados ---------- */}
+      <section aria-label="Configuración de Google Drive">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* PASO 01 · CUENTA GOOGLE */}
           <div
-            className={`neko-card flex flex-col justify-between rounded-2xl p-5 ${
+            className={`neko-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-5 ${
               driveSession?.expired ? 'border-shell-warn/60' : ''
             }`}
           >
@@ -361,7 +356,7 @@ export default function DriveTab({
                 <span className={tagOk}>PASO 01 · CUENTA</span>
                 {integration?.is_connected ? (
                   <span
-                    className={`inline-flex items-center gap-1 text-[11.5px] font-semibold ${
+                    className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold ${
                       driveSession?.expired ? 'text-shell-warn' : 'text-shell-accent'
                     }`}
                   >
@@ -382,22 +377,19 @@ export default function DriveTab({
                 )}
               </div>
 
-              <h2 className="text-[15px] font-bold text-shell-ink">Conectar Google Drive</h2>
-              <p className="mt-1 mb-4 text-[12px] leading-relaxed text-shell-ink-soft">
-                Acceso seguro de solo lectura: c4talogo nunca edita ni borra tus archivos.
-              </p>
+              <h2 className="mb-4 text-[15px] font-bold text-shell-ink">Conectar Google Drive</h2>
 
               {integration?.is_connected ? (
                 <div className="space-y-3 rounded-xl border border-shell-line bg-shell-raised p-3.5">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-shell-accent/40 bg-shell-accent/15 text-sm font-bold text-shell-accent">
-                      🐱
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-shell-line-strong bg-shell-surface text-shell-ink">
+                      <FaGoogle className="text-[13px]" aria-hidden />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-mono text-[12px] font-bold text-shell-ink">
                         {integration.google_email}
                       </p>
-                      <p className="text-[11px] text-shell-muted">Permiso: drive.readonly</p>
+                      <p className="font-mono text-[10.5px] text-shell-muted">Cuenta conectada</p>
                     </div>
                   </div>
 
@@ -411,7 +403,7 @@ export default function DriveTab({
                               ? 'text-shell-danger'
                               : driveSession.warning
                                 ? 'text-shell-warn'
-                                : 'text-shell-accent'
+                                : 'text-shell-ink'
                           }`}
                         >
                           {driveSession.expired
@@ -445,12 +437,14 @@ export default function DriveTab({
                 </div>
               ) : (
                 <div className="space-y-3 rounded-xl border border-shell-line bg-shell-raised p-4 text-center">
-                  <span className="block text-2xl" aria-hidden="true">😿</span>
+                  <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-shell-line-strong bg-shell-surface text-shell-muted">
+                    <FaGoogle className="text-[15px]" aria-hidden />
+                  </div>
                   <p className="text-[12.5px] font-semibold text-shell-ink">Cuenta sin vincular</p>
                   <p className="text-[11.5px] text-shell-ink-soft">
                     {integration?.catalog_folder_id
                       ? `Tu carpeta "${integration.catalog_folder_name || 'Catálogo'}" sigue guardada. Reconecta para continuar.`
-                      : 'Conecta tu cuenta Google para leer las carpetas de tu catálogo.'}
+                      : 'Conecta tu cuenta Google para elegir las carpetas de tu catálogo.'}
                   </p>
                   <a href="/api/auth/google" className={`${btnPrimary} w-full`}>
                     <FaGoogle className="text-[11px]" aria-hidden />
@@ -465,7 +459,7 @@ export default function DriveTab({
                 <a
                   href="/api/auth/google"
                   title="Renueva los 7 días con tu cuenta actual conservando tus carpetas elegidas"
-                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-shell-accent/40 bg-shell-accent/15 px-3 py-2 text-[11.5px] font-bold text-shell-accent transition hover:opacity-90"
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-shell-line-strong bg-shell-raised px-3 py-2 text-[11.5px] font-semibold text-shell-ink transition hover:border-shell-accent"
                 >
                   <FaSync className="text-[10px]" aria-hidden />
                   <span>Reconectar</span>
@@ -489,28 +483,28 @@ export default function DriveTab({
             )}
           </div>
 
-          {/* PASO 02 · CARPETA DEL CATÁLOGO */}
-          <div className="neko-card flex flex-col justify-between rounded-2xl p-5">
+          {/* PASO 02 · BUSCADOR UNIFICADO DE CARPETAS (CATÁLOGO + PORTADAS OPCIONAL) */}
+          <div className="neko-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-7">
             <div>
               <div className="mb-4 flex items-center justify-between gap-2">
-                <span className={tagOk}>PASO 02 · CATÁLOGO</span>
+                <span className={tagOk}>PASO 02 · CARPETAS DE DRIVE</span>
                 {selectedCatalogFolder ? (
-                  <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-shell-accent">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-shell-accent">
                     <FaFolderOpen className="text-[12px]" aria-hidden />
                     <span>Listo</span>
                   </span>
                 ) : (
-                  <span className={tagWarn}>Pendiente</span>
+                  <span className={tagWarn}>Elige tu catálogo</span>
                 )}
               </div>
 
-              <h2 className="text-[15px] font-bold text-shell-ink">Carpeta del Catálogo</h2>
-              <p className="mt-1 mb-3 text-[12px] leading-relaxed text-shell-ink-soft">
-                Cada subcarpeta dentro de esta ruta se convierte en un álbum visible en tu tienda.
+              <h2 className="text-[15px] font-bold text-shell-ink">Selecciona tus carpetas</h2>
+              <p className="mt-1 mb-3.5 text-[12px] leading-relaxed text-shell-ink-soft">
+                Busca por nombre en tu Drive (muestra hasta 5 resultados) y asigna tu carpeta principal de catálogo y, si deseas, una carpeta opcional de portadas.
               </p>
 
-              {/* Buscador en Google Drive */}
-              <div className="mb-3 flex gap-2">
+              {/* Buscador general en Google Drive */}
+              <div className="mb-3.5 flex gap-2">
                 <div className="relative flex-1">
                   <FaSearch
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-shell-muted"
@@ -519,7 +513,7 @@ export default function DriveTab({
                   <input
                     type="text"
                     aria-label="Buscar carpeta en Google Drive"
-                    placeholder="Nombre de tu carpeta en Drive..."
+                    placeholder="Escribe el nombre de tu carpeta en Drive..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && onSearchFolders()}
@@ -529,29 +523,29 @@ export default function DriveTab({
                 <button
                   type="button"
                   onClick={onSearchFolders}
-                  disabled={searchingFolders}
+                  disabled={searchingFolders || !integration?.is_connected}
                   className={btn}
                 >
                   {searchingFolders ? 'Buscando...' : 'Buscar'}
                 </button>
               </div>
 
-              {/* Resultados de Drive (permite marcar Catálogo y Portadas) */}
+              {/* Resultados de Drive (máximo 5) */}
               {folders.length > 0 ? (
-                <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
-                  {folders.map((f) => {
+                <div className="mb-4 space-y-1.5">
+                  {folders.slice(0, 5).map((f) => {
                     const isCatalog = selectedCatalogFolder?.id === f.id;
                     const isCover = selectedCoverFolder?.id === f.id;
                     return (
                       <div
                         key={f.id}
-                        className={`flex flex-wrap items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-[11.5px] transition ${
+                        className={`flex flex-wrap items-center justify-between gap-1.5 rounded-xl border px-3 py-2 text-[11.5px] transition ${
                           isCatalog
-                            ? 'border-shell-accent/40 bg-shell-accent/15'
-                            : 'border-shell-line bg-shell-raised'
+                            ? 'border-shell-accent/50 bg-shell-raised'
+                            : 'border-shell-line bg-shell-raised/50'
                         }`}
                       >
-                        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
                           <FaFolder
                             className={`shrink-0 text-[11px] ${
                               isCatalog || isCover ? 'text-shell-accent' : 'text-shell-muted'
@@ -562,27 +556,27 @@ export default function DriveTab({
                             {f.name}
                           </span>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setSelectedCatalogFolder(f)}
                             aria-pressed={isCatalog}
-                            className={`cursor-pointer rounded-lg border px-2 py-1 text-[10.5px] font-bold transition ${
+                            className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[10.5px] font-semibold transition ${
                               isCatalog
                                 ? 'border-shell-accent bg-shell-accent text-shell-accent-ink'
-                                : 'border-shell-line-strong bg-shell-surface text-shell-ink hover:border-shell-accent/50'
+                                : 'border-shell-line-strong bg-shell-surface text-shell-ink hover:border-shell-accent/60'
                             }`}
                           >
-                            {isCatalog ? 'Catálogo ✓' : 'Catálogo'}
+                            {isCatalog ? 'Catálogo ✓' : 'Usar como Catálogo'}
                           </button>
                           <button
                             type="button"
                             onClick={() => setSelectedCoverFolder(f)}
                             aria-pressed={isCover}
-                            className={`cursor-pointer rounded-lg border px-2 py-1 text-[10.5px] font-bold transition ${
+                            className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[10.5px] font-semibold transition ${
                               isCover
                                 ? 'border-shell-warn bg-shell-warn text-shell-accent-ink'
-                                : 'border-shell-line-strong bg-shell-surface text-shell-ink-soft hover:border-shell-warn/50'
+                                : 'border-shell-line-strong bg-shell-surface text-shell-ink-soft hover:border-shell-warn/60'
                             }`}
                           >
                             {isCover ? 'Portadas ✓' : 'Portadas'}
@@ -593,96 +587,56 @@ export default function DriveTab({
                   })}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-shell-line bg-shell-raised/40 px-3 py-4 text-center text-[11.5px] text-shell-muted">
-                  Presiona <strong className="text-shell-ink-soft">Buscar</strong> para listar tus carpetas de Drive y elegir Catálogo / Portadas.
+                <div className="mb-4 rounded-xl border border-dashed border-shell-line bg-shell-raised/40 px-3 py-3.5 text-center text-[11.5px] text-shell-muted">
+                  Escribe el nombre de tu carpeta y presiona <strong className="text-shell-ink-soft">Buscar</strong> para ver los resultados.
                 </div>
               )}
             </div>
 
-            <div className="mt-4 flex items-center justify-between gap-2 border-t border-shell-line pt-3 text-[11.5px]">
-              <span className="text-shell-ink-soft">Seleccionada:</span>
-              {selectedCatalogFolder ? (
-                <span className="truncate font-mono font-bold text-shell-accent">
-                  {selectedCatalogFolder.name}
-                </span>
-              ) : (
-                <span className="text-shell-muted">Ninguna todavía</span>
-              )}
-            </div>
-          </div>
-
-          {/* PASO 03 · CARPETA DE PORTADAS */}
-          <div className="neko-card flex flex-col justify-between rounded-2xl p-5">
-            <div>
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <span className={tagWarn}>PASO 03 · PORTADAS</span>
-                <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-shell-warn">
-                  <FaImage className="text-[12px]" aria-hidden />
-                  <span>Opcional</span>
-                </span>
+            {/* Resumen de carpetas seleccionadas (Catálogo principal + Portadas opcional, sin IDs) */}
+            <div className="grid grid-cols-1 gap-2.5 border-t border-shell-line pt-3.5 sm:grid-cols-2">
+              <div className="rounded-xl border border-shell-line bg-shell-raised p-3">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-shell-muted">
+                    Carpeta Principal
+                  </span>
+                  <span className={selectedCatalogFolder ? tagOk : tagWarn}>
+                    {selectedCatalogFolder ? 'Activa' : 'Requerida'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <FaFolderOpen className="shrink-0 text-[12px] text-shell-ink-soft" aria-hidden />
+                  <span className="truncate font-mono text-[12px] font-bold text-shell-ink">
+                    {selectedCatalogFolder?.name || 'Sin seleccionar'}
+                  </span>
+                </div>
               </div>
 
-              <h2 className="text-[15px] font-bold text-shell-ink">Carpeta de Portadas</h2>
-              <p className="mt-1 mb-4 text-[12px] leading-relaxed text-shell-ink-soft">
-                Asigna carátulas personalizadas por nombre de álbum, o usa la primera foto automáticamente.
-              </p>
-
-              {selectedCoverFolder ? (
-                <div className="space-y-2.5 rounded-xl border border-shell-line bg-shell-raised p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-shell-warn/40 bg-shell-warn/10 text-shell-warn">
-                        <FaImages className="text-[13px]" aria-hidden />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate font-mono text-[12px] font-bold text-shell-ink">
-                          {selectedCoverFolder.name}
-                        </p>
-                        <p className="font-mono text-[10px] text-shell-muted">
-                          ID: {selectedCoverFolder.id.slice(0, 10)}...
-                        </p>
-                      </div>
-                    </div>
-                    <span className={tagWarn}>Activa</span>
-                  </div>
-                  <p className="text-[11px] text-shell-ink-soft">
-                    🐾 Emparejamiento automático activo con tus álbumes.
-                  </p>
+              <div className="rounded-xl border border-shell-line bg-shell-raised p-3">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-shell-muted">
+                    Portadas (Opcional)
+                  </span>
+                  {selectedCoverFolder ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCoverFolder(null)}
+                      aria-label="Quitar la carpeta de portadas"
+                      className="cursor-pointer font-mono text-[10px] font-semibold text-shell-danger hover:underline"
+                    >
+                      Quitar
+                    </button>
+                  ) : (
+                    <span className={tagOff}>Automática</span>
+                  )}
                 </div>
-              ) : (
-                <div className="space-y-2 rounded-xl border border-shell-line bg-shell-raised p-4 text-center">
-                  <p className="text-[12.5px] font-semibold text-shell-ink">Modo portada automática</p>
-                  <p className="text-[11.5px] text-shell-ink-soft">
-                    Cada álbum mostrará su primera foto interna. Para elegir una carpeta dedicada, búscala en el Paso 02 y pulsa <strong className="text-shell-ink">Portadas</strong>.
-                  </p>
+                <div className="flex items-center gap-2">
+                  <FaImage className="shrink-0 text-[12px] text-shell-ink-soft" aria-hidden />
+                  <span className="truncate font-mono text-[12px] font-bold text-shell-ink">
+                    {selectedCoverFolder?.name || '1ra foto de cada álbum'}
+                  </span>
                 </div>
-              )}
-            </div>
-
-            <div className="mt-4 flex items-center justify-between gap-2 border-t border-shell-line pt-3.5 text-[11.5px]">
-              {selectedCoverFolder ? (
-                <>
-                  <span className="text-shell-muted">Marcada desde Paso 02</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCoverFolder(null)}
-                    className={btnQuiet}
-                    aria-label="Quitar la carpeta de portadas"
-                  >
-                    Quitar
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onSearchFolders}
-                  disabled={searchingFolders || !integration?.is_connected}
-                  className={`${btn} w-full`}
-                >
-                  <FaSearch className="text-[10px]" aria-hidden />
-                  <span>{searchingFolders ? 'Buscando...' : 'Buscar carpeta en Drive'}</span>
-                </button>
-              )}
+              </div>
             </div>
           </div>
         </div>
@@ -690,8 +644,8 @@ export default function DriveTab({
         {/* Barra de Comando Unificada: Guardar Carpetas + Sincronizar */}
         <div className="neko-card mt-5 flex flex-col justify-between gap-4 rounded-2xl p-4 sm:flex-row sm:items-center sm:px-6">
           <div className="flex min-w-0 items-center gap-3.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-shell-accent/35 bg-shell-accent/15 text-lg">
-              🐾
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-shell-line-strong bg-shell-raised text-shell-ink">
+              <FaSync className={`text-[13px] ${syncing ? 'animate-spin' : ''}`} aria-hidden />
             </div>
             <div className="min-w-0">
               <h3 className="text-[13.5px] font-bold text-shell-ink">
@@ -747,14 +701,14 @@ export default function DriveTab({
         {syncing && (
           <div className="neko-card mt-4 space-y-2.5 rounded-2xl border border-shell-accent/60 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[12px]">
-              <span className="flex items-center gap-2 font-bold text-shell-accent">
-                <span aria-hidden="true">🐈</span>
+              <span className="flex items-center gap-2 font-bold text-shell-ink">
+                <FaSync className="animate-spin text-[11px] text-shell-accent" aria-hidden />
                 <span>
                   {syncProgress && syncProgress.processed > 0
-                    ? `Subiendo fotos nuevas a Cloudflare R2 (${syncProgress.processed} procesadas)...`
+                    ? `Actualizando fotos nuevas (${syncProgress.processed} procesadas)...`
                     : syncProgress && (syncProgress.total > 0 || syncProgress.albums > 0)
-                      ? `Verificando árbol en Google Drive: ${syncProgress.total} fotos en ${syncProgress.albums} álbumes...`
-                      : 'Conectando con Google Drive (solo lectura)...'}
+                      ? `Verificando carpetas en Drive: ${syncProgress.total} fotos en ${syncProgress.albums} álbumes...`
+                      : 'Conectando con Google Drive...'}
                 </span>
               </span>
               {onCancelSync && (

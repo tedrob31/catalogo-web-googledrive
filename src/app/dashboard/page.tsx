@@ -87,6 +87,9 @@ export default function TenantDashboard() {
     isOpen: boolean;
     title: string;
     message: string;
+    warningText?: string;
+    requireText?: string;
+    countdownSeconds?: number;
     confirmLabel?: string;
     tone?: 'danger' | 'warn' | 'accent';
     onConfirm: () => void | Promise<void>;
@@ -495,15 +498,41 @@ export default function TenantDashboard() {
     const isCatalogFolderChanged = Boolean(previousFolderId && previousFolderId !== selectedCatalogFolder.id);
     const previousCoverFolderId = integration?.cover_folder_id;
     const isCoverFolderChanged = (previousCoverFolderId || null) !== (selectedCoverFolder?.id || null);
+    const hasSyncedPhotos = albums.some((a) => (a.photosCount || 0) > 0) || albums.length > 0;
 
     if (isCatalogFolderChanged) {
       setConfirmDialog({
         isOpen: true,
-        title: 'Cambiar carpeta principal del catálogo',
+        title: '¿Cambiar carpeta principal del catálogo?',
         message:
           `Carpeta anterior: "${integration?.catalog_folder_name || 'Anterior'}"\n` +
-          `Nueva carpeta: "${selectedCatalogFolder.name}"\n\n` +
-          'Al guardar y sincronizar, las fotos y álbumes de la carpeta anterior se reemplazarán en la tienda, Supabase y Cloudflare R2.',
+          `Nueva carpeta: "${selectedCatalogFolder.name}"`,
+        warningText: hasSyncedPhotos
+          ? 'Atención: al guardar y sincronizar con otra carpeta, se perderán los álbumes, fotos y portadas sincronizadas de la carpeta anterior y se reemplazarán por la nueva.'
+          : 'Al guardar se sincronizará la estructura de la nueva carpeta seleccionada.',
+        requireText: hasSyncedPhotos ? 'CAMBIAR CARPETA' : undefined,
+        countdownSeconds: hasSyncedPhotos ? 5 : 0,
+        confirmLabel: 'Guardar y sincronizar',
+        tone: hasSyncedPhotos ? 'danger' : 'warn',
+        onConfirm: async () => {
+          setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+          await executeSaveFolders(true);
+        },
+      });
+      return;
+    }
+
+    if (isCoverFolderChanged && hasSyncedPhotos && previousCoverFolderId) {
+      setConfirmDialog({
+        isOpen: true,
+        title: '¿Cambiar carpeta de portadas?',
+        message:
+          `Portadas anteriores: "${integration?.cover_folder_name || 'Anterior'}"\n` +
+          `Nueva selección: "${selectedCoverFolder?.name || 'Automática (1ra foto)'}"`,
+        warningText:
+          'Atención: al cambiar o quitar la carpeta de portadas se reemplazarán las carátulas sincronizadas actualmente en tu catálogo.',
+        requireText: 'CAMBIAR PORTADAS',
+        countdownSeconds: 5,
         confirmLabel: 'Guardar y sincronizar',
         tone: 'warn',
         onConfirm: async () => {
@@ -775,13 +804,17 @@ export default function TenantDashboard() {
     if (target === 'internal') {
       setConfirmDialog({
         isOpen: true,
-        title: 'Activar Gestor Web Interno',
+        title: '¿Cambiar a Gestor Web Interno?',
         message:
           totalPhotosCount > 0 || nonRootAlbumsCount > 0
-            ? 'Tus carpetas y fotos actuales se conservarán intactas. A partir de ahora podrás crear carpetas, arrastrar o subir fotos, reemplazar y eliminar directo desde este panel.'
+            ? 'Tus carpetas y fotos actuales se conservarán en el panel para gestionarlas directamente desde la web.'
             : 'Activarás el Gestor Web para crear carpetas y subir fotos directo desde tu PC o celular sin usar Google Drive.',
+        warningText:
+          'Atención: esta acción detiene la sincronización con Google Drive y desvincula su estructura. Si después quieres volver a Google Drive, no podrás migrar tus fotos de vuelta y tendrás que vaciar primero todo el catálogo web.',
+        requireText: 'ACTIVAR GESTOR WEB',
+        countdownSeconds: 5,
         confirmLabel: 'Activar Gestor Web',
-        tone: 'accent',
+        tone: 'warn',
         onConfirm: () => executeSourceChange('internal', false),
       });
       return;
@@ -793,7 +826,11 @@ export default function TenantDashboard() {
       setConfirmDialog({
         isOpen: true,
         title: 'Cambio a Google Drive bloqueado',
-        message: `Tu Gestor Web tiene ${totalPhotosCount} foto(s) y ${nonRootAlbumsCount} carpeta(s). Google Drive solo funciona en modo lectura y no permite migrar archivos desde la web.\n\nPara cambiar a Google Drive debes vaciar primero tu catálogo web (esto eliminará las fotos actuales de R2).`,
+        message: `Tu Gestor Web tiene ${totalPhotosCount} foto(s) y ${nonRootAlbumsCount} carpeta(s). Google Drive solo funciona en modo lectura y no permite migrar archivos desde la web.`,
+        warningText:
+          'Para volver a Google Drive debes vaciar primero todo tu catálogo web. Esto eliminará permanentemente las carpetas y fotos actuales almacenadas en R2.',
+        requireText: 'VACIAR Y USAR DRIVE',
+        countdownSeconds: 5,
         confirmLabel: 'Vaciar Gestor Web y usar Drive',
         tone: 'danger',
         onConfirm: () => executeSourceChange('drive', true),
@@ -1450,6 +1487,9 @@ export default function TenantDashboard() {
         isOpen={confirmDialog.isOpen}
         title={confirmDialog.title}
         message={confirmDialog.message}
+        warningText={confirmDialog.warningText}
+        requireText={confirmDialog.requireText}
+        countdownSeconds={confirmDialog.countdownSeconds}
         confirmLabel={confirmDialog.confirmLabel}
         tone={confirmDialog.tone}
         onConfirm={confirmDialog.onConfirm}

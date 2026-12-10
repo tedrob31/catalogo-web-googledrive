@@ -135,7 +135,7 @@ export async function searchDriveFolders(tenantId: string, query?: string) {
     {
       q,
       fields: 'files(id, name, parents, modifiedTime)',
-      pageSize: 30,
+      pageSize: 5,
       orderBy: 'folder,name',
       supportsAllDrives: true,
       includeItemsFromAllDrives: true,

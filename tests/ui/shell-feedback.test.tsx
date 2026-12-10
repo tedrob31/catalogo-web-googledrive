@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import ShellToastStack from '@/components/dashboard/ShellToast';
 import ShellConfirmModal from '@/components/dashboard/ShellConfirmModal';
 
@@ -86,5 +86,55 @@ describe('ShellConfirmModal', () => {
 
     expect((screen.getByRole('button', { name: 'Volver' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Procesando…' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('requires both countdown completion and typed phrase before enabling confirm', () => {
+    vi.useFakeTimers();
+    const onConfirm = vi.fn();
+
+    try {
+      render(
+        <ShellConfirmModal
+          isOpen
+          title="¿Cambiar a Gestor Web Interno?"
+          message="Confirmación de cambio"
+          warningText="No podrás volver sin vaciar primero el catálogo."
+          requireText="ACTIVAR GESTOR WEB"
+          countdownSeconds={3}
+          confirmLabel="Activar Gestor Web"
+          onConfirm={onConfirm}
+          onCancel={() => {}}
+        />
+      );
+
+      // Botón deshabilitado durante la cuenta regresiva
+      const btnInitial = screen.getByRole('button', { name: 'Activar Gestor Web (3s)' }) as HTMLButtonElement;
+      expect(btnInitial.disabled).toBe(true);
+
+      // Escribir la frase aún no lo habilita si falta tiempo
+      const input = screen.getByPlaceholderText('ACTIVAR GESTOR WEB');
+      fireEvent.change(input, { target: { value: 'activar gestor web' } });
+      expect((screen.getByRole('button', { name: 'Activar Gestor Web (3s)' }) as HTMLButtonElement).disabled).toBe(true);
+
+      // Avanzar los 3 segundos de espera
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+
+      const btnReady = screen.getByRole('button', { name: 'Activar Gestor Web' }) as HTMLButtonElement;
+      expect(btnReady.disabled).toBe(false);
+
+      // Si borra la frase, se vuelve a bloquear
+      fireEvent.change(input, { target: { value: 'activar' } });
+      expect(btnReady.disabled).toBe(true);
+
+      // Al escribirla bien y hacer clic, dispara onConfirm
+      fireEvent.change(input, { target: { value: 'ACTIVAR GESTOR WEB' } });
+      expect(btnReady.disabled).toBe(false);
+      fireEvent.click(btnReady);
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

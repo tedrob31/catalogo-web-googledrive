@@ -14,10 +14,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
   }
 
-  const rl = checkRateLimit(`drive_folders:${user.id}`, 30, 60 * 1000);
+  const rl = checkRateLimit(`drive_folders:${user.id}`, 12, 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: 'Demasiadas consultas a Google Drive. Espera un momento.' },
+      { error: `Demasiadas búsquedas seguidas. Espera ${rl.retryAfterSeconds}s e intenta nuevamente.` },
       { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
     );
   }
