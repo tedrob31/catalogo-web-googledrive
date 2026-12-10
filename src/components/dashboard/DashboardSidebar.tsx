@@ -10,7 +10,8 @@ import {
   FaChartBar,
   FaHistory,
   FaStore,
-  FaExternalLinkAlt,
+  FaKey,
+  FaSignOutAlt,
 } from 'react-icons/fa';
 import { getDriveSessionStatus } from '@/lib/drive-session';
 
@@ -28,9 +29,7 @@ export type MediaSource = 'drive' | 'internal';
 interface Props {
   activeTab: DashboardTab;
   onTabChange: (tab: DashboardTab) => void;
-  tenantName: string;
-  tenantHost: string;
-  storefrontHref?: string;
+  baseDomain?: string;
   mediaSource?: MediaSource;
   onSelectSource?: (target: MediaSource) => void;
   driveConnected: boolean | null;
@@ -40,12 +39,11 @@ interface Props {
   photosCount?: number;
   photosLimit?: number | null;
   badge?: ReactNode;
+  onOpenSecurityModal?: () => void;
+  onSignOut?: () => void;
   /** En pantallas chicas el rail es un cajón: abierto o cerrado. */
   open: boolean;
   onClose: () => void;
-  /** En escritorio se puede plegar a una franja angosta. */
-  collapsed: boolean;
-  onToggleCollapsed: () => void;
 }
 
 const STORE_ITEMS: { key: DashboardTab; label: string; icon: ReactNode }[] = [
@@ -61,14 +59,13 @@ const ACTIVITY_ITEMS: { key: DashboardTab; label: string; icon: ReactNode }[] = 
 ];
 
 /**
- * Navegación fija Neko Cyber Edition del panel del inquilino.
+ * Navegación fija lateral Obsidian Studio del panel del inquilino.
+ * En escritorio permanece siempre visible (252px); en móvil funciona como cajón deslizable.
  */
 export default function DashboardSidebar({
   activeTab,
   onTabChange,
-  tenantName,
-  tenantHost,
-  storefrontHref,
+  baseDomain = 'c4talogo.com',
   mediaSource = 'drive',
   onSelectSource,
   driveConnected,
@@ -78,10 +75,10 @@ export default function DashboardSidebar({
   photosCount,
   photosLimit,
   badge,
+  onOpenSecurityModal,
+  onSignOut,
   open,
   onClose,
-  collapsed,
-  onToggleCollapsed,
 }: Props) {
   const select = (tab: DashboardTab) => {
     onTabChange(tab);
@@ -96,7 +93,6 @@ export default function DashboardSidebar({
     onClose();
   };
 
-  const width = collapsed ? 'lg:w-[56px]' : 'lg:w-[252px]';
   const isDriveSource = mediaSource === 'drive';
   const session = isDriveSource && driveConnected ? getDriveSessionStatus(driveConnectedAt) : null;
 
@@ -116,83 +112,41 @@ export default function DashboardSidebar({
 
       <aside
         aria-label="Secciones del panel"
-        className={`fixed left-0 top-0 z-50 flex h-screen w-[256px] select-none flex-col border-r border-shell-line bg-shell-surface transition-all duration-200 lg:z-30 ${width} ${
+        className={`fixed left-0 top-0 z-50 flex h-screen w-[252px] select-none flex-col border-r border-shell-line bg-shell-surface transition-transform duration-200 lg:z-30 ${
           open ? 'translate-x-0' : '-translate-x-full'
         } lg:translate-x-0`}
       >
-        {/* Brand Header con emblema SVG Neko C4 */}
-        <div className="flex items-center justify-between gap-2 border-b border-shell-line px-3.5 py-3.5">
+        {/* Brand Header del sistema: c4talogo.com */}
+        <div className="flex items-center justify-between gap-2 border-b border-shell-line px-4 py-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-shell-accent/60 bg-shell-accent/15">
-              <svg viewBox="0 0 40 40" className="h-6 w-6" aria-hidden="true">
-                <polygon points="8,15 11,5 17,12" fill="var(--color-shell-accent)" />
-                <polygon points="32,15 29,5 23,12" fill="var(--color-shell-accent)" />
-                <rect
-                  x="7"
-                  y="11"
-                  width="26"
-                  height="22"
-                  rx="8"
-                  fill="var(--color-shell-surface)"
-                  stroke="var(--color-shell-accent)"
-                  strokeWidth="2.2"
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-shell-line-strong bg-shell-raised text-shell-ink">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M4 4L8.5 9L12 8.2L15.5 9L20 4L21 13.5L17.5 18.5L12 21L6.5 18.5L3 13.5L4 4Z"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
                 />
-                <text
-                  x="20"
-                  y="26"
-                  textAnchor="middle"
-                  fill="var(--color-shell-accent)"
-                  fontFamily="var(--font-mono), monospace"
-                  fontWeight="800"
-                  fontSize="11"
-                >
-                  C4
-                </text>
+                <circle cx="9" cy="13" r="1.1" fill="currentColor" />
+                <circle cx="15" cy="13" r="1.1" fill="currentColor" />
               </svg>
             </div>
 
-            <div className={`min-w-0 flex-1 ${collapsed ? 'lg:hidden' : ''}`}>
-              <div className="flex items-center gap-1.5">
-                <span className="truncate text-[13px] font-extrabold tracking-tight text-shell-ink">
-                  {tenantName}
-                </span>
-                <span className="shrink-0 rounded border border-shell-accent/35 bg-shell-accent/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-shell-accent">
-                  NEKO
-                </span>
+            <div className="min-w-0">
+              <div className="truncate font-mono text-[12.5px] font-bold uppercase tracking-[0.14em] text-shell-ink">
+                {baseDomain}
               </div>
-              {storefrontHref ? (
-                <a
-                  href={storefrontHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-0.5 flex items-center gap-1 truncate font-mono text-[11px] text-shell-ink-soft hover:text-shell-accent hover:underline"
-                >
-                  <span className="truncate">{tenantHost}</span>
-                  <FaExternalLinkAlt className="h-2.5 w-2.5 shrink-0" aria-hidden />
-                </a>
-              ) : (
-                <div className="truncate font-mono text-[11px] text-shell-muted">{tenantHost}</div>
-              )}
+              <div className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-shell-muted">
+                Panel Studio
+              </div>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={onToggleCollapsed}
-            aria-label={collapsed ? 'Desplegar navegación' : 'Plegar navegación'}
-            aria-expanded={!collapsed}
-            className="hidden shrink-0 cursor-pointer rounded-lg p-1.5 text-shell-muted hover:bg-shell-raised hover:text-shell-ink lg:block"
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
             onClick={onClose}
             aria-label="Cerrar navegación"
-            className="ml-auto shrink-0 cursor-pointer rounded-lg p-1.5 text-shell-muted hover:bg-shell-raised hover:text-shell-ink lg:hidden"
+            className="shrink-0 cursor-pointer rounded-lg p-1.5 text-shell-muted hover:bg-shell-raised hover:text-shell-ink lg:hidden"
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -200,17 +154,17 @@ export default function DashboardSidebar({
           </button>
         </div>
 
-        {/* Plan & Albums Status Pill */}
-        {!collapsed && (planName || typeof albumsCount === 'number') && (
-          <div className="px-3.5 pt-3">
+        {/* Plan & Álbumes */}
+        {(planName || typeof albumsCount === 'number') && (
+          <div className="px-3.5 pt-3.5">
             <div className="flex items-center justify-between rounded-xl border border-shell-line bg-shell-raised px-3 py-2 text-[11.5px]">
-              <span className="flex items-center gap-1.5 font-semibold text-shell-ink">
-                <span aria-hidden="true">🐾</span>
+              <span className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-shell-ink">
+                <span className="h-1.5 w-1.5 rounded-full bg-shell-accent" aria-hidden="true" />
                 <span className="truncate">Plan {planName || 'Base'}</span>
               </span>
               {typeof albumsCount === 'number' && (
-                <span className="shrink-0 font-mono text-[11px] font-bold text-shell-accent">
-                  {albumsCount} álbumes
+                <span className="shrink-0 font-mono text-[11px] tabular-nums text-shell-ink-soft">
+                  {albumsCount} áls.
                 </span>
               )}
             </div>
@@ -218,14 +172,10 @@ export default function DashboardSidebar({
         )}
 
         {/* Navegación principal */}
-        <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-3.5">
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {/* Fuente del Catálogo */}
           <div>
-            <div
-              className={`px-2.5 pb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-shell-muted ${
-                collapsed ? 'lg:sr-only' : ''
-              }`}
-            >
+            <div className="px-2.5 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-shell-muted">
               Fuente del Catálogo
             </div>
             <div className="space-y-1">
@@ -233,24 +183,23 @@ export default function DashboardSidebar({
                 type="button"
                 onClick={() => handleSourceClick('drive')}
                 aria-current={activeTab === 'drive' && isDriveSource ? 'page' : undefined}
-                title={collapsed ? 'Google Drive' : undefined}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-all ${
+                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-[12.5px] transition-all ${
                   activeTab === 'drive' && isDriveSource
-                    ? 'border border-shell-accent/35 bg-shell-accent/15 font-semibold text-shell-accent'
+                    ? 'border-shell-line-strong bg-shell-raised font-semibold text-shell-ink'
                     : isDriveSource
-                      ? 'bg-shell-raised font-medium text-shell-ink'
-                      : 'text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
+                      ? 'border-transparent bg-shell-raised/50 font-medium text-shell-ink'
+                      : 'border-transparent text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <FaGoogle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span className={`truncate ${collapsed ? 'lg:sr-only' : ''}`}>Google Drive</span>
+                  <FaGoogle className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+                  <span className="truncate">Google Drive</span>
                 </span>
                 {isDriveSource && driveConnected !== null && (
                   <span
-                    className={`flex shrink-0 items-center gap-1 font-mono text-[10px] ${
-                      collapsed ? 'lg:sr-only' : ''
-                    } ${driveConnected ? 'text-shell-accent' : 'text-shell-warn'}`}
+                    className={`flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.06em] ${
+                      driveConnected ? 'text-shell-ink' : 'text-shell-warn'
+                    }`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
@@ -266,30 +215,25 @@ export default function DashboardSidebar({
                 type="button"
                 onClick={() => handleSourceClick('internal')}
                 aria-current={activeTab === 'drive' && !isDriveSource ? 'page' : undefined}
-                title={collapsed ? 'Gestor Web' : undefined}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-all ${
+                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-[12.5px] transition-all ${
                   activeTab === 'drive' && !isDriveSource
-                    ? 'border border-shell-accent/35 bg-shell-accent/15 font-semibold text-shell-accent'
+                    ? 'border-shell-line-strong bg-shell-raised font-semibold text-shell-ink'
                     : !isDriveSource
-                      ? 'bg-shell-raised font-medium text-shell-ink'
-                      : 'text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
+                      ? 'border-transparent bg-shell-raised/50 font-medium text-shell-ink'
+                      : 'border-transparent text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <FaFolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span className={`truncate ${collapsed ? 'lg:sr-only' : ''}`}>Gestor Web</span>
+                  <FaFolderOpen className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+                  <span className="truncate">Gestor Web</span>
                 </span>
                 {!isDriveSource ? (
-                  <span
-                    className={`flex shrink-0 items-center gap-1 font-mono text-[10px] text-shell-accent ${
-                      collapsed ? 'lg:sr-only' : ''
-                    }`}
-                  >
+                  <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.06em] text-shell-ink">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-shell-accent" />
                     activo
                   </span>
                 ) : (
-                  <span className={`font-mono text-[10px] text-shell-muted ${collapsed ? 'lg:sr-only' : ''}`}>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-shell-muted">
                     directo
                   </span>
                 )}
@@ -299,11 +243,7 @@ export default function DashboardSidebar({
 
           {/* Personalizar Tienda */}
           <div>
-            <div
-              className={`px-2.5 pb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-shell-muted ${
-                collapsed ? 'lg:sr-only' : ''
-              }`}
-            >
+            <div className="px-2.5 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-shell-muted">
               Personalizar Tienda
             </div>
             <div className="space-y-1">
@@ -315,15 +255,14 @@ export default function DashboardSidebar({
                     type="button"
                     onClick={() => select(item.key)}
                     aria-current={current ? 'page' : undefined}
-                    title={collapsed ? item.label : undefined}
-                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-colors ${
+                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left text-[12.5px] transition-colors ${
                       current
-                        ? 'border border-shell-accent/35 bg-shell-accent/15 font-semibold text-shell-accent'
-                        : 'text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
+                        ? 'border-shell-line-strong bg-shell-raised font-semibold text-shell-ink'
+                        : 'border-transparent text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
                     }`}
                   >
-                    {item.icon}
-                    <span className={`truncate ${collapsed ? 'lg:sr-only' : ''}`}>{item.label}</span>
+                    <span className={current ? 'text-shell-ink' : 'opacity-75'}>{item.icon}</span>
+                    <span className="truncate">{item.label}</span>
                   </button>
                 );
               })}
@@ -332,11 +271,7 @@ export default function DashboardSidebar({
 
           {/* Actividad */}
           <div>
-            <div
-              className={`px-2.5 pb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-shell-muted ${
-                collapsed ? 'lg:sr-only' : ''
-              }`}
-            >
+            <div className="px-2.5 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-shell-muted">
               Actividad
             </div>
             <div className="space-y-1">
@@ -348,15 +283,14 @@ export default function DashboardSidebar({
                     type="button"
                     onClick={() => select(item.key)}
                     aria-current={current ? 'page' : undefined}
-                    title={collapsed ? item.label : undefined}
-                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-colors ${
+                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left text-[12.5px] transition-colors ${
                       current
-                        ? 'border border-shell-accent/35 bg-shell-accent/15 font-semibold text-shell-accent'
-                        : 'text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
+                        ? 'border-shell-line-strong bg-shell-raised font-semibold text-shell-ink'
+                        : 'border-transparent text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
                     }`}
                   >
-                    {item.icon}
-                    <span className={`truncate ${collapsed ? 'lg:sr-only' : ''}`}>{item.label}</span>
+                    <span className={current ? 'text-shell-ink' : 'opacity-75'}>{item.icon}</span>
+                    <span className="truncate">{item.label}</span>
                   </button>
                 );
               })}
@@ -364,21 +298,19 @@ export default function DashboardSidebar({
           </div>
         </nav>
 
-        {/* Bottom Quota Card */}
-        <div
-          className={`space-y-2 border-t border-shell-line px-3.5 py-3 ${
-            collapsed ? 'lg:sr-only' : ''
-          }`}
-        >
+        {/* Pie del Sidebar: Cuota de fotos + Acciones de cuenta (Contraseña / Cerrar Sesión) */}
+        <div className="space-y-3 border-t border-shell-line bg-shell-bg/40 px-3.5 py-3">
           {hasQuota ? (
-            <>
+            <div className="space-y-2">
               <div className="flex items-center justify-between text-[11.5px]">
-                <span className="flex items-center gap-1.5 font-medium text-shell-ink-soft">
-                  <span aria-hidden="true">🐱</span>
+                <span className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-shell-ink-soft">
+                  <svg className="h-3.5 w-3.5 text-shell-ink" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M4 4L8.5 8.5H15.5L20 4L21 14L17.5 19H6.5L3 14L4 4Z" />
+                  </svg>
                   <span>Catálogo</span>
                 </span>
                 <span className="font-mono text-[11px] font-bold tabular-nums text-shell-ink">
-                  {photosCount?.toLocaleString('es-ES')} / {photosLimit?.toLocaleString('es-ES')}
+                  {photosCount?.toLocaleString('es-ES')} <span className="font-normal text-shell-muted">/ {photosLimit?.toLocaleString('es-ES')}</span>
                 </span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-shell-raised">
@@ -397,9 +329,40 @@ export default function DashboardSidebar({
                   </span>
                 )}
               </div>
-            </>
+            </div>
           ) : (
-            <div className="text-[11px] text-shell-muted">{badge}</div>
+            badge && <div className="font-mono text-[11px] text-shell-muted">{badge}</div>
+          )}
+
+          {(onOpenSecurityModal || onSignOut) && (
+            <div className="grid grid-cols-2 gap-1.5 border-t border-shell-line pt-2.5">
+              {onOpenSecurityModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenSecurityModal();
+                  }}
+                  title="Asignar o cambiar contraseña de acceso"
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-shell-line bg-shell-raised px-2 py-1.5 font-mono text-[10.5px] font-medium text-shell-ink-soft transition-colors hover:border-shell-line-strong hover:text-shell-ink"
+                >
+                  <FaKey className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Contraseña</span>
+                </button>
+              )}
+
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  title="Cerrar sesión"
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-shell-line bg-shell-raised px-2 py-1.5 font-mono text-[10.5px] font-medium text-shell-ink-soft transition-colors hover:border-shell-danger/40 hover:bg-shell-danger/10 hover:text-shell-danger"
+                >
+                  <FaSignOutAlt className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Salir</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
       </aside>

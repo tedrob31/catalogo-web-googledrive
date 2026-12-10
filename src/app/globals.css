@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Tokens del panel del inquilino — Neko Cyber Edition ("Cyber Neko" oscuro / "Daylight Neko" claro).
+ * Tokens del panel del inquilino — Obsidian Studio (oscuro) / Studio Paper (claro).
  * Todos los utilities de Tailwind v4 compilan a `var(--color-shell-*)` para mantener
  * compatibilidad estricta con `tests/design-invariants.test.mjs` y con el cambio de tema instantáneo.
  */
@@ -9,87 +9,101 @@
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 
-  --color-shell-bg: #08090d;
-  --color-shell-surface: #101218;
-  --color-shell-raised: #171a23;
-  --color-shell-line: #1f2330;
-  --color-shell-line-strong: #2f3547;
-  --color-shell-ink: #f4f5f8;
-  --color-shell-ink-soft: #989eb3;
-  --color-shell-muted: #646a80;
-  --color-shell-accent: #a3e635;
-  --color-shell-accent-bright: #bef264;
-  --color-shell-accent-ink: #08090d;
+  --color-shell-bg: #050507;
+  --color-shell-surface: #0b0b0e;
+  --color-shell-raised: #121216;
+  --color-shell-line: #1e1e26;
+  --color-shell-line-strong: #2e2e38;
+  --color-shell-ink: #f4f4f5;
+  --color-shell-ink-soft: #a1a1aa;
+  --color-shell-muted: #71717a;
+  --color-shell-accent: #f4f4f5;
+  --color-shell-accent-bright: #ffffff;
+  --color-shell-accent-ink: #050507;
   --color-shell-warn: #fbbf24;
   --color-shell-danger: #f43f5e;
 }
 
-/* Tokens extendidos Neko (sombras, glassmorphism, brillo y sprites de gatitos) */
+/* Tokens extendidos Obsidian Studio (sombras, glassmorphism y gatitos geométricos minimalistas) */
 :root {
-  --neko-glass: rgba(16, 18, 24, 0.84);
-  --neko-track-bg: rgba(16, 18, 24, 0.82);
-  --neko-track-border: rgba(47, 53, 71, 0.72);
-  --neko-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  --neko-lime-glow: rgba(163, 230, 53, 0.18);
+  --neko-glass: rgba(5, 5, 7, 0.86);
+  --neko-track-bg: rgba(7, 7, 9, 0.9);
+  --neko-track-border: rgba(255, 255, 255, 0.09);
+  --neko-card-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --neko-lime-glow: rgba(255, 255, 255, 0.12);
 
-  --neko-copito-body: #ffffff;
-  --neko-copito-leg: #f1f5f9;
-  --neko-copito-stroke: #cbd5e1;
-  --neko-copito-ear: #f9a8d4;
-  --neko-copito-collar: #84cc16;
-  --neko-copito-bell: #fbbf24;
-  --neko-copito-eye: #1e293b;
-  --neko-copito-nose: #f472b6;
-  --neko-copito-whisker: #94a3b8;
+  /* Copito: blanco platino puro con ojos azul hielo */
+  --neko-copito-body: #f4f4f5;
+  --neko-copito-leg: #d4d4d8;
+  --neko-copito-stroke: #a1a1aa;
+  --neko-copito-ear: #e4e4e7;
+  --neko-copito-collar: #bae6fd;
+  --neko-copito-bell: #ffffff;
+  --neko-copito-eye: #38bdf8;
+  --neko-copito-nose: #71717a;
+  --neko-copito-whisker: #a1a1aa;
 
-  --neko-oro-body: #f59e0b;
-  --neko-oro-dark: #d97706;
-  --neko-oro-stroke: #b45309;
-  --neko-oro-ear: #fde68a;
-  --neko-oro-collar: #38bdf8;
-  --neko-oro-eye: #1e293b;
-  --neko-oro-nose: #9a3412;
-  --neko-oro-whisker: #78350f;
+  /* Oro: titanio cálido / champán sobrio */
+  --neko-oro-body: #d4d4d8;
+  --neko-oro-dark: #a1a1aa;
+  --neko-oro-stroke: #71717a;
+  --neko-oro-ear: #e4e4e7;
+  --neko-oro-collar: #f59e0b;
+  --neko-oro-eye: #050507;
+  --neko-oro-nose: #52525b;
+  --neko-oro-whisker: #71717a;
 
-  --neko-negra-body: #1c1f2b;
-  --neko-negra-belly: #252938;
-  --neko-negra-leg: #141620;
-  --neko-negra-stroke: #464d66;
-  --neko-negra-ear: #f472b6;
-  --neko-negra-collar: #f43f5e;
-  --neko-negra-bell: #fde047;
-  --neko-negra-eye: #bef264;
-  --neko-negra-pupil: #08090d;
-  --neko-negra-nose: #fb7185;
-  --neko-negra-whisker: #64748b;
+  /* Negra: obsidiana mate con contorno plateado y ojos azul hielo */
+  --neko-negra-body: #18181b;
+  --neko-negra-belly: #27272a;
+  --neko-negra-leg: #111114;
+  --neko-negra-stroke: #52525b;
+  --neko-negra-ear: #3f3f46;
+  --neko-negra-collar: #71717a;
+  --neko-negra-bell: #bae6fd;
+  --neko-negra-eye: #bae6fd;
+  --neko-negra-pupil: #050507;
+  --neko-negra-nose: #71717a;
+  --neko-negra-whisker: #71717a;
 }
 
-/* Variante clara ("Daylight Neko"): mantiene todo el sistema legible sobre fondo marfil cálido. */
+/* Variante clara ("Studio Paper"): monocromático nítido sobre blanco editorial */
 .theme-light {
-  --color-shell-bg: #f8f7f4;
+  --color-shell-bg: #fafafa;
   --color-shell-surface: #ffffff;
-  --color-shell-raised: #f2f0eb;
-  --color-shell-line: #e5e2dc;
-  --color-shell-line-strong: #d1cdc4;
-  --color-shell-ink: #14151a;
-  --color-shell-ink-soft: #5a5d6b;
-  --color-shell-muted: #767a8a;
-  --color-shell-accent: #65a30d;
-  --color-shell-accent-bright: #4d7c0f;
+  --color-shell-raised: #f4f4f5;
+  --color-shell-line: #e4e4e7;
+  --color-shell-line-strong: #d4d4d8;
+  --color-shell-ink: #09090b;
+  --color-shell-ink-soft: #52525b;
+  --color-shell-muted: #71717a;
+  --color-shell-accent: #09090b;
+  --color-shell-accent-bright: #27272a;
   --color-shell-accent-ink: #ffffff;
   --color-shell-warn: #d97706;
   --color-shell-danger: #e11d48;
 
-  --neko-glass: rgba(255, 255, 255, 0.86);
-  --neko-track-bg: rgba(255, 255, 255, 0.8);
-  --neko-track-border: rgba(209, 205, 196, 0.82);
-  --neko-card-shadow: 0 2px 10px rgba(20, 21, 26, 0.05);
-  --neko-lime-glow: rgba(101, 163, 13, 0.16);
+  --neko-glass: rgba(255, 255, 255, 0.88);
+  --neko-track-bg: rgba(255, 255, 255, 0.92);
+  --neko-track-border: rgba(228, 228, 231, 0.95);
+  --neko-card-shadow: 0 2px 12px rgba(9, 9, 11, 0.05);
+  --neko-lime-glow: rgba(9, 9, 11, 0.14);
 
-  --neko-negra-body: #181920;
-  --neko-negra-belly: #262834;
-  --neko-negra-leg: #111218;
-  --neko-negra-stroke: #3f4457;
+  --neko-copito-body: #27272a;
+  --neko-copito-leg: #3f3f46;
+  --neko-copito-stroke: #18181b;
+  --neko-copito-eye: #38bdf8;
+
+  --neko-oro-body: #d97706;
+  --neko-oro-dark: #b45309;
+  --neko-oro-stroke: #92400e;
+  --neko-oro-eye: #09090b;
+
+  --neko-negra-body: #09090b;
+  --neko-negra-belly: #18181b;
+  --neko-negra-leg: #09090b;
+  --neko-negra-stroke: #52525b;
+  --neko-negra-eye: #bae6fd;
 }
 
 .neko-card {

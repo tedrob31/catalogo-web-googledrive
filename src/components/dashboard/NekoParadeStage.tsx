@@ -6,7 +6,7 @@ type CatKey = 'copito' | 'oro' | 'negra';
 
 interface NekoParadeStageProps {
   visible: boolean;
-  collapsed: boolean;
+  collapsed?: boolean;
   syncing: boolean;
   driveConnected: boolean | null;
   mediaSource: 'drive' | 'internal';
@@ -22,12 +22,12 @@ interface CatMotion {
 }
 
 /**
- * Carril inferior fijo Neko con tres mascotas animadas:
- * Copito (blanco), Oro (atigrado dorado) y Negra (gatita negra gordita).
+ * Carril inferior Obsidian Studio con siluetas geométricas minimalistas de
+ * Copito (platino), Oro (titanio/ámbar) y Negra (obsidiana con contorno plateado).
  */
 export default function NekoParadeStage({
   visible,
-  collapsed,
+  collapsed = false,
   syncing,
   driveConnected,
   mediaSource,
@@ -47,9 +47,9 @@ export default function NekoParadeStage({
   });
 
   const catsRef = useRef<Record<CatKey, CatMotion>>({
-    copito: { x: 40, dir: 1, speed: 0.52, pausedUntil: 0 },
-    oro: { x: 240, dir: -1, speed: 0.42, pausedUntil: 0 },
-    negra: { x: 440, dir: 1, speed: 0.34, pausedUntil: 0 },
+    copito: { x: 48, dir: 1, speed: 0.46, pausedUntil: 0 },
+    oro: { x: 240, dir: -1, speed: 0.38, pausedUntil: 0 },
+    negra: { x: 430, dir: 1, speed: 0.32, pausedUntil: 0 },
   });
 
   const syncingRef = useRef(syncing);
@@ -79,9 +79,9 @@ export default function NekoParadeStage({
   // Reacción cuando empieza una sincronización
   useEffect(() => {
     if (!visible || !syncing) return;
-    showBubble('copito', '¡Corriendo a sincronizar! 🐾⚡', 2600);
-    showBubble('oro', '¡Leyendo carpetas de Drive! 🐈', 2600);
-    showBubble('negra', '¡Gordita pero veloz! ⚡🖤', 2600);
+    showBubble('copito', 'Copito: sincronizando catálogo...', 2600);
+    showBubble('oro', 'Oro: indexando carpetas de Drive...', 2600);
+    showBubble('negra', 'Negra: verificando portadas...', 2600);
   }, [syncing, visible]);
 
   // Motor de caminata con requestAnimationFrame optimizado
@@ -96,8 +96,8 @@ export default function NekoParadeStage({
       const stage = stageRef.current;
       if (stage && !document.hidden) {
         const now = Date.now();
-        const maxW = Math.max(120, stage.clientWidth - 78);
-        const speedMult = syncingRef.current ? 3.2 : 1;
+        const maxW = Math.max(120, stage.clientWidth - 68);
+        const speedMult = syncingRef.current ? 3.0 : 1;
 
         (['copito', 'oro', 'negra'] as CatKey[]).forEach((key) => {
           const cat = catsRef.current[key];
@@ -106,8 +106,8 @@ export default function NekoParadeStage({
             if (cat.x >= maxW) {
               cat.x = maxW;
               cat.dir = -1;
-            } else if (cat.x <= 8) {
-              cat.x = 8;
+            } else if (cat.x <= 12) {
+              cat.x = 12;
               cat.dir = 1;
             }
           }
@@ -137,19 +137,19 @@ export default function NekoParadeStage({
     const formattedPhotos = photosCount.toLocaleString('es-ES');
     const phrasesByCat: Record<CatKey, string[]> = {
       copito: [
-        `¡Miau! ${formattedPhotos} fotos listas 🐾`,
-        syncing ? '¡Sincronizando a toda pata! ⚡' : '¡Ronroneo de catálogo! ✨',
-        mediaSource === 'internal' ? 'Gestor Web activo 🐾' : 'Solo lectura en tu Drive 💕',
+        `Copito · ${formattedPhotos} fotos en línea`,
+        syncing ? 'Copito · sincronización en curso' : 'Copito · catálogo al día',
+        mediaSource === 'internal' ? 'Copito · Gestor Web activo' : 'Copito · solo lectura en Drive',
       ],
       oro: [
-        driveConnected ? 'Purrr... Drive conectado ⚡' : 'Recuerda conectar tu Drive 🐈',
-        `${albumsCount} álbumes ordenaditos 🐈`,
-        '¡Listo para vender hoy! 🛍️',
+        driveConnected ? 'Oro · Google Drive conectado' : 'Oro · listo para organizar',
+        `Oro · ${albumsCount} álbumes activos`,
+        'Oro · miau de studio',
       ],
       negra: [
-        '¡Miau! Soy Negra, la guardiana 🖤',
-        syncing ? '¡Corriendo aunque esté gordita! ⚡' : 'Cuidando tus portadas y fotos 🐾',
-        `${formattedPhotos} fotos vigiladas ✨`,
+        'Negra · modo estudio nocturno',
+        syncing ? 'Negra · acelerando sincronización' : 'Negra · cuidando tus portadas',
+        `Negra · ${formattedPhotos} fotos vigiladas`,
       ],
     };
 
@@ -174,14 +174,14 @@ export default function NekoParadeStage({
     <div
       ref={stageRef}
       aria-label="Mascotas gatitos caminando"
-      className={`neko-cat-stage pointer-events-none fixed bottom-0 left-0 right-0 z-30 h-[54px] overflow-visible transition-all duration-200 ${leftCls}`}
+      className={`neko-cat-stage pointer-events-none fixed bottom-0 left-0 right-0 z-30 h-[48px] overflow-visible transition-all duration-200 ${leftCls}`}
     >
-      <div className="pointer-events-none absolute inset-x-5 top-1.5 flex items-center justify-between font-mono text-[10px] text-shell-muted/70">
-        <span>🐾 Copito, Oro &amp; Negra</span>
+      <div className="pointer-events-none absolute inset-x-5 top-1.5 flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.18em] text-shell-muted/75">
+        <span>Copito, Oro &amp; Negra</span>
         <span className="hidden sm:inline">Haz clic en cualquier gatito para saludarlo</span>
       </div>
 
-      {/* GATITO 1: COPITO (blanco con orejitas rosadas) */}
+      {/* GATITO 1: COPITO (platino geométrico minimalista) */}
       <div
         ref={(el) => {
           actorRefs.current.copito = el;
@@ -190,11 +190,14 @@ export default function NekoParadeStage({
         role="button"
         tabIndex={0}
         onKeyDown={(e) => e.key === 'Enter' && petCat('copito')}
-        title="Copito (Haz clic para acariciar)"
-        className={`pointer-events-auto absolute bottom-1 left-0 h-[44px] w-[64px] cursor-pointer select-none will-change-transform ${stateCls('copito')}`}
+        title="Copito (Haz clic para saludar)"
+        className={`pointer-events-auto absolute bottom-1 left-0 h-[34px] w-[52px] cursor-pointer select-none will-change-transform ${stateCls('copito')}`}
       >
         {bubbles.copito && (
-          <div role="status" className="neko-cat-bubble pointer-events-none absolute bottom-[48px] left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-shell-accent bg-shell-surface px-2.5 py-1 text-[11px] font-semibold text-shell-ink">
+          <div
+            role="status"
+            className="neko-cat-bubble pointer-events-none absolute bottom-[40px] left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-lg border border-shell-line-strong bg-shell-surface px-2.5 py-1 font-mono text-[10.5px] font-medium text-shell-ink"
+          >
             {bubbles.copito}
           </div>
         )}
@@ -202,37 +205,40 @@ export default function NekoParadeStage({
           ref={(el) => {
             spriteRefs.current.copito = el;
           }}
-          className="h-full w-full transition-transform duration-150 hover:scale-105"
+          className="h-full w-full transition-transform duration-150 hover:scale-110"
         >
-          <svg viewBox="0 0 64 46" className="h-full w-full overflow-visible" aria-hidden="true">
-            <path className="neko-tail" d="M16 26 Q6 20 8 11 Q10 8 12 12 Q11 19 18 24" fill="none" stroke="var(--neko-copito-body)" strokeWidth="4" strokeLinecap="round" />
-            <path className="neko-tail" d="M16 26 Q6 20 8 11 Q10 8 12 12 Q11 19 18 24" fill="none" stroke="var(--neko-copito-stroke)" strokeWidth="1" strokeLinecap="round" />
-            <rect className="neko-leg-bl" x="19" y="31" width="4.5" height="11" rx="2.2" fill="var(--neko-copito-leg)" stroke="var(--neko-copito-stroke)" strokeWidth="0.8" />
-            <rect className="neko-leg-br" x="24" y="31" width="4.5" height="11" rx="2.2" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="0.8" />
-            <rect className="neko-leg-fl" x="41" y="31" width="4.5" height="11" rx="2.2" fill="var(--neko-copito-leg)" stroke="var(--neko-copito-stroke)" strokeWidth="0.8" />
-            <rect className="neko-leg-fr" x="46" y="31" width="4.5" height="11" rx="2.2" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="0.8" />
+          <svg viewBox="0 0 64 42" className="h-full w-full overflow-visible" aria-hidden="true">
+            {/* Cola geométrica */}
+            <path
+              className="neko-tail"
+              d="M16 23 L10 17 L10 10"
+              fill="none"
+              stroke="var(--neko-copito-body)"
+              strokeWidth="3.5"
+              strokeLinecap="square"
+              strokeLinejoin="miter"
+            />
+            {/* Patas pixel-geométricas */}
+            <rect className="neko-leg-bl" x="18" y="29" width="4" height="9" fill="var(--neko-copito-leg)" />
+            <rect className="neko-leg-br" x="24" y="29" width="4" height="9" fill="var(--neko-copito-body)" />
+            <rect className="neko-leg-fl" x="39" y="29" width="4" height="9" fill="var(--neko-copito-leg)" />
+            <rect className="neko-leg-fr" x="45" y="29" width="4" height="9" fill="var(--neko-copito-body)" />
             <g className="neko-body-group">
-              <rect x="16" y="21" width="34" height="14" rx="7" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="1" />
-              <circle cx="48" cy="19" r="10.5" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="1" />
-              <polygon points="40,12 41,3 47,9" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="1" />
-              <polygon points="41.5,11 42,5 45.5,9" fill="var(--neko-copito-ear)" />
-              <polygon points="49,9 54,3 56,12" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="1" />
-              <polygon points="50.5,9 53.5,5 54.5,11" fill="var(--neko-copito-ear)" />
-              <path d="M40 26 Q48 29 55 25" fill="none" stroke="var(--neko-copito-collar)" strokeWidth="2.2" strokeLinecap="round" />
-              <circle cx="52" cy="27.5" r="2" fill="var(--neko-copito-bell)" />
+              {/* Cuerpo estilizado */}
+              <polygon points="16,20 48,20 50,30 16,30" fill="var(--neko-copito-body)" />
+              {/* Cabeza angular + orejas afiladas */}
+              <polygon points="41,10 43,3 48,10 53,10 57,3 59,10 59,22 41,22" fill="var(--neko-copito-body)" />
+              {/* Ojos ópticos */}
               <g className="neko-eyes">
-                <circle cx="46.5" cy="18.5" r="1.4" fill="var(--neko-copito-eye)" />
-                <circle cx="53.5" cy="18.5" r="1.4" fill="var(--neko-copito-eye)" />
+                <rect x="46" y="13.5" width="2.4" height="2.4" fill="var(--neko-copito-eye)" />
+                <rect x="53" y="13.5" width="2.4" height="2.4" fill="var(--neko-copito-eye)" />
               </g>
-              <polygon points="49.5,20.5 51.5,20.5 50.5,22" fill="var(--neko-copito-nose)" />
-              <line x1="55" y1="20" x2="61" y2="19" stroke="var(--neko-copito-whisker)" strokeWidth="0.8" />
-              <line x1="55" y1="22" x2="61" y2="23" stroke="var(--neko-copito-whisker)" strokeWidth="0.8" />
             </g>
           </svg>
         </div>
       </div>
 
-      {/* GATITO 2: ORO (atigrado dorado-naranja) */}
+      {/* GATITO 2: ORO (titanio / ámbar sobrio geométrico) */}
       <div
         ref={(el) => {
           actorRefs.current.oro = el;
@@ -241,11 +247,14 @@ export default function NekoParadeStage({
         role="button"
         tabIndex={0}
         onKeyDown={(e) => e.key === 'Enter' && petCat('oro')}
-        title="Oro (Haz clic para acariciar)"
-        className={`pointer-events-auto absolute bottom-1 left-0 h-[44px] w-[64px] cursor-pointer select-none will-change-transform ${stateCls('oro')}`}
+        title="Oro (Haz clic para saludar)"
+        className={`pointer-events-auto absolute bottom-1 left-0 h-[34px] w-[52px] cursor-pointer select-none will-change-transform ${stateCls('oro')}`}
       >
         {bubbles.oro && (
-          <div role="status" className="neko-cat-bubble pointer-events-none absolute bottom-[48px] left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-shell-accent bg-shell-surface px-2.5 py-1 text-[11px] font-semibold text-shell-ink">
+          <div
+            role="status"
+            className="neko-cat-bubble pointer-events-none absolute bottom-[40px] left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-lg border border-shell-line-strong bg-shell-surface px-2.5 py-1 font-mono text-[10.5px] font-medium text-shell-ink"
+          >
             {bubbles.oro}
           </div>
         )}
@@ -253,36 +262,37 @@ export default function NekoParadeStage({
           ref={(el) => {
             spriteRefs.current.oro = el;
           }}
-          className="h-full w-full transition-transform duration-150 hover:scale-105"
+          className="h-full w-full transition-transform duration-150 hover:scale-110"
         >
-          <svg viewBox="0 0 64 46" className="h-full w-full overflow-visible" aria-hidden="true">
-            <path className="neko-tail" d="M16 26 Q5 19 9 10 Q11 7 13 11 Q11 18 18 24" fill="none" stroke="var(--neko-oro-body)" strokeWidth="4.2" strokeLinecap="round" />
-            <rect className="neko-leg-bl" x="19" y="31" width="4.5" height="11" rx="2.2" fill="var(--neko-oro-dark)" />
-            <rect className="neko-leg-br" x="24" y="31" width="4.5" height="11" rx="2.2" fill="var(--neko-oro-body)" />
-            <rect className="neko-leg-fl" x="41" y="31" width="4.5" height="11" rx="2.2" fill="var(--neko-oro-dark)" />
-            <rect className="neko-leg-fr" x="46" y="31" width="4.5" height="11" rx="2.2" fill="var(--neko-oro-body)" />
+          <svg viewBox="0 0 64 42" className="h-full w-full overflow-visible" aria-hidden="true">
+            <path
+              className="neko-tail"
+              d="M16 23 L9 16 L11 9"
+              fill="none"
+              stroke="var(--neko-oro-body)"
+              strokeWidth="3.5"
+              strokeLinecap="square"
+              strokeLinejoin="miter"
+            />
+            <rect className="neko-leg-bl" x="18" y="29" width="4" height="9" fill="var(--neko-oro-dark)" />
+            <rect className="neko-leg-br" x="24" y="29" width="4" height="9" fill="var(--neko-oro-body)" />
+            <rect className="neko-leg-fl" x="39" y="29" width="4" height="9" fill="var(--neko-oro-dark)" />
+            <rect className="neko-leg-fr" x="45" y="29" width="4" height="9" fill="var(--neko-oro-body)" />
             <g className="neko-body-group">
-              <rect x="16" y="21" width="34" height="14" rx="7" fill="var(--neko-oro-body)" stroke="var(--neko-oro-stroke)" strokeWidth="0.8" />
-              <path d="M25 21.5 L25 25 M30 21.5 L30 26 M35 21.5 L35 25" stroke="var(--neko-oro-stroke)" strokeWidth="1.8" strokeLinecap="round" />
-              <circle cx="48" cy="19" r="10.5" fill="var(--neko-oro-body)" stroke="var(--neko-oro-stroke)" strokeWidth="0.8" />
-              <polygon points="40,12 41,3 47,9" fill="var(--neko-oro-body)" stroke="var(--neko-oro-stroke)" strokeWidth="0.8" />
-              <polygon points="41.5,11 42,5 45.5,9" fill="var(--neko-oro-ear)" />
-              <polygon points="49,9 54,3 56,12" fill="var(--neko-oro-body)" stroke="var(--neko-oro-stroke)" strokeWidth="0.8" />
-              <polygon points="50.5,9 53.5,5 54.5,11" fill="var(--neko-oro-ear)" />
-              <path d="M40 26 Q48 29 55 25" fill="none" stroke="var(--neko-oro-collar)" strokeWidth="2.2" strokeLinecap="round" />
+              <polygon points="16,20 48,20 50,30 16,30" fill="var(--neko-oro-body)" />
+              <rect x="24" y="20" width="2" height="5" fill="var(--neko-oro-dark)" />
+              <rect x="30" y="20" width="2" height="5" fill="var(--neko-oro-dark)" />
+              <polygon points="41,10 43,3 48,10 53,10 57,3 59,10 59,22 41,22" fill="var(--neko-oro-body)" />
               <g className="neko-eyes">
-                <circle cx="46.5" cy="18.5" r="1.4" fill="var(--neko-oro-eye)" />
-                <circle cx="53.5" cy="18.5" r="1.4" fill="var(--neko-oro-eye)" />
+                <rect x="46" y="13.5" width="2.4" height="2.4" fill="var(--neko-oro-eye)" />
+                <rect x="53" y="13.5" width="2.4" height="2.4" fill="var(--neko-oro-eye)" />
               </g>
-              <polygon points="49.5,20.5 51.5,20.5 50.5,22" fill="var(--neko-oro-nose)" />
-              <line x1="55" y1="20" x2="61" y2="19" stroke="var(--neko-oro-whisker)" strokeWidth="0.8" />
-              <line x1="55" y1="22" x2="61" y2="23" stroke="var(--neko-oro-whisker)" strokeWidth="0.8" />
             </g>
           </svg>
         </div>
       </div>
 
-      {/* GATITO 3: NEGRA (gatita negra gordita) */}
+      {/* GATITO 3: NEGRA (obsidiana con contorno plateado y ojos azul hielo) */}
       <div
         ref={(el) => {
           actorRefs.current.negra = el;
@@ -291,11 +301,14 @@ export default function NekoParadeStage({
         role="button"
         tabIndex={0}
         onKeyDown={(e) => e.key === 'Enter' && petCat('negra')}
-        title="Negra (Haz clic para acariciar)"
-        className={`pointer-events-auto absolute bottom-1 left-0 h-[46px] w-[70px] cursor-pointer select-none will-change-transform ${stateCls('negra')}`}
+        title="Negra (Haz clic para saludar)"
+        className={`pointer-events-auto absolute bottom-1 left-0 h-[36px] w-[54px] cursor-pointer select-none will-change-transform ${stateCls('negra')}`}
       >
         {bubbles.negra && (
-          <div role="status" className="neko-cat-bubble pointer-events-none absolute bottom-[50px] left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-shell-accent bg-shell-surface px-2.5 py-1 text-[11px] font-semibold text-shell-ink">
+          <div
+            role="status"
+            className="neko-cat-bubble pointer-events-none absolute bottom-[42px] left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-lg border border-shell-line-strong bg-shell-surface px-2.5 py-1 font-mono text-[10.5px] font-medium text-shell-ink"
+          >
             {bubbles.negra}
           </div>
         )}
@@ -303,43 +316,82 @@ export default function NekoParadeStage({
           ref={(el) => {
             spriteRefs.current.negra = el;
           }}
-          className="h-full w-full transition-transform duration-150 hover:scale-105"
+          className="h-full w-full transition-transform duration-150 hover:scale-110"
         >
-          <svg viewBox="0 0 68 48" className="h-full w-full overflow-visible" aria-hidden="true">
-            {/* Colita regordeta */}
-            <path className="neko-tail" d="M15 26 Q4 20 7 11 Q9 8 12 12 Q10 18 17 24" fill="none" stroke="var(--neko-negra-body)" strokeWidth="5.2" strokeLinecap="round" />
-            <path className="neko-tail" d="M15 26 Q4 20 7 11 Q9 8 12 12 Q10 18 17 24" fill="none" stroke="var(--neko-negra-stroke)" strokeWidth="1" strokeLinecap="round" />
-            {/* Patitas cortitas y anchitas */}
-            <rect className="neko-leg-bl" x="18" y="33" width="5.5" height="9.5" rx="2.7" fill="var(--neko-negra-leg)" stroke="var(--neko-negra-stroke)" strokeWidth="0.9" />
-            <rect className="neko-leg-br" x="24.5" y="33" width="5.5" height="9.5" rx="2.7" fill="var(--neko-negra-body)" stroke="var(--neko-negra-stroke)" strokeWidth="0.9" />
-            <rect className="neko-leg-fl" x="40.5" y="33" width="5.5" height="9.5" rx="2.7" fill="var(--neko-negra-leg)" stroke="var(--neko-negra-stroke)" strokeWidth="0.9" />
-            <rect className="neko-leg-fr" x="46.5" y="33" width="5.5" height="9.5" rx="2.7" fill="var(--neko-negra-body)" stroke="var(--neko-negra-stroke)" strokeWidth="0.9" />
+          <svg viewBox="0 0 64 42" className="h-full w-full overflow-visible" aria-hidden="true">
+            <path
+              className="neko-tail"
+              d="M15 23 L8 17 L9 10"
+              fill="none"
+              stroke="var(--neko-negra-stroke)"
+              strokeWidth="4.6"
+              strokeLinecap="square"
+            />
+            <path
+              className="neko-tail"
+              d="M15 23 L8 17 L9 10"
+              fill="none"
+              stroke="var(--neko-negra-body)"
+              strokeWidth="2.4"
+              strokeLinecap="square"
+            />
+            <rect
+              className="neko-leg-bl"
+              x="17"
+              y="29"
+              width="4.5"
+              height="9"
+              fill="var(--neko-negra-leg)"
+              stroke="var(--neko-negra-stroke)"
+              strokeWidth="0.9"
+            />
+            <rect
+              className="neko-leg-br"
+              x="23.5"
+              y="29"
+              width="4.5"
+              height="9"
+              fill="var(--neko-negra-body)"
+              stroke="var(--neko-negra-stroke)"
+              strokeWidth="0.9"
+            />
+            <rect
+              className="neko-leg-fl"
+              x="38.5"
+              y="29"
+              width="4.5"
+              height="9"
+              fill="var(--neko-negra-leg)"
+              stroke="var(--neko-negra-stroke)"
+              strokeWidth="0.9"
+            />
+            <rect
+              className="neko-leg-fr"
+              x="44.5"
+              y="29"
+              width="4.5"
+              height="9"
+              fill="var(--neko-negra-body)"
+              stroke="var(--neko-negra-stroke)"
+              strokeWidth="0.9"
+            />
             <g className="neko-body-group">
-              {/* Pancita redonda y gordita */}
-              <rect x="13" y="18" width="38" height="19" rx="9.5" fill="var(--neko-negra-body)" stroke="var(--neko-negra-stroke)" strokeWidth="1.1" />
-              <ellipse cx="32" cy="30" rx="12" ry="5.5" fill="var(--neko-negra-belly)" />
-              {/* Cabecita redonda con cachetes */}
-              <circle cx="49" cy="18.5" r="11.5" fill="var(--neko-negra-body)" stroke="var(--neko-negra-stroke)" strokeWidth="1.1" />
-              <circle cx="44" cy="21" r="4" fill="var(--neko-negra-belly)" />
-              <circle cx="54" cy="21" r="4" fill="var(--neko-negra-belly)" />
-              {/* Orejitas */}
-              <polygon points="40,12 41,2.5 48,8.5" fill="var(--neko-negra-body)" stroke="var(--neko-negra-stroke)" strokeWidth="1" />
-              <polygon points="41.8,10.5 42.3,4.8 46.2,8.5" fill="var(--neko-negra-ear)" />
-              <polygon points="50,8.5 56,2.5 57.5,12" fill="var(--neko-negra-body)" stroke="var(--neko-negra-stroke)" strokeWidth="1" />
-              <polygon points="51.5,8.5 55.2,4.8 56,10.5" fill="var(--neko-negra-ear)" />
-              {/* Collar rosado/coral con cascabel dorado */}
-              <path d="M40 26.5 Q49 30.5 57.5 25.5" fill="none" stroke="var(--neko-negra-collar)" strokeWidth="2.5" strokeLinecap="round" />
-              <circle cx="53.5" cy="28.5" r="2.3" fill="var(--neko-negra-bell)" />
-              {/* Ojitos brillantes Cyber-Lime */}
+              <polygon
+                points="14,19 49,19 51,30 14,30"
+                fill="var(--neko-negra-body)"
+                stroke="var(--neko-negra-stroke)"
+                strokeWidth="1.2"
+              />
+              <polygon
+                points="40,10 42,2.5 47.5,10 52.5,10 57,2.5 59.5,10 59.5,22 40,22"
+                fill="var(--neko-negra-body)"
+                stroke="var(--neko-negra-stroke)"
+                strokeWidth="1.2"
+              />
               <g className="neko-eyes">
-                <circle cx="46.5" cy="18" r="2.1" fill="var(--neko-negra-eye)" />
-                <circle cx="54" cy="18" r="2.1" fill="var(--neko-negra-eye)" />
-                <circle cx="46.8" cy="18" r="1" fill="var(--neko-negra-pupil)" />
-                <circle cx="54.3" cy="18" r="1" fill="var(--neko-negra-pupil)" />
+                <rect x="45.5" y="13.5" width="2.6" height="2.6" fill="var(--neko-negra-eye)" />
+                <rect x="52.5" y="13.5" width="2.6" height="2.6" fill="var(--neko-negra-eye)" />
               </g>
-              <polygon points="49.5,20.5 51.8,20.5 50.6,22.2" fill="var(--neko-negra-nose)" />
-              <line x1="56.5" y1="19.5" x2="63" y2="18.5" stroke="var(--neko-negra-whisker)" strokeWidth="0.9" />
-              <line x1="56.5" y1="22" x2="63" y2="23" stroke="var(--neko-negra-whisker)" strokeWidth="0.9" />
             </g>
           </svg>
         </div>

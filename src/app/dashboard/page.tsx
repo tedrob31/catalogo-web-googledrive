@@ -5,7 +5,6 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { FaGoogle, FaSync, FaCheckCircle, FaLock } from 'react-icons/fa';
 
-import DashboardHeader from '@/components/dashboard/DashboardHeader';
 import DashboardSidebar from '@/components/dashboard/DashboardSidebar';
 import DashboardStatusStrip from '@/components/dashboard/DashboardStatusStrip';
 import DriveTab, { AlbumItem } from '@/components/dashboard/DriveTab';
@@ -42,9 +41,8 @@ export default function TenantDashboard() {
     'drive' | 'design' | 'effects' | 'branding' | 'storefront' | 'analytics' | 'history'
   >('drive');
 
-  // Shell: cajón de navegación (pantallas chicas), rail plegado (escritorio) y tema.
+  // Shell: cajón de navegación (móvil) y tema (escritorio mantiene el sidebar fijo).
   const [navOpen, setNavOpen] = useState(false);
-  const [navCollapsed, setNavCollapsed] = useState(false);
   const [shellTheme, setShellTheme] = useState<'dark' | 'light'>('dark');
   const [showCats, setShowCats] = useState(true);
 
@@ -1202,17 +1200,15 @@ export default function TenantDashboard() {
 
   return (
     <div
-      className={`min-h-screen bg-shell-bg text-shell-ink flex flex-col font-sans ${
+      className={`min-h-screen bg-shell-bg text-shell-ink flex flex-col font-sans lg:pl-[252px] ${
         shellTheme === 'light' ? 'theme-light' : ''
-      } ${navCollapsed ? 'lg:pl-[56px]' : 'lg:pl-[252px]'}`}
+      }`}
     >
-      {/* 0. Navegación persistente Neko */}
+      {/* 0. Navegación lateral persistente Obsidian Studio */}
       <DashboardSidebar
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        tenantName={tenant?.name || 'Mi tienda'}
-        tenantHost={tenantDisplayHost}
-        storefrontHref={storefrontHref}
+        baseDomain={baseDomain}
         mediaSource={mediaSource}
         onSelectSource={handleSelectMediaSource}
         driveConnected={integration ? Boolean(integration.is_connected) : null}
@@ -1222,24 +1218,20 @@ export default function TenantDashboard() {
         photosCount={totalPhotosCount}
         photosLimit={plan?.max_photos ?? null}
         badge={<>{plan?.name || 'Plan'} · {albums.length} álbumes</>}
+        onOpenSecurityModal={() => setSecurityModalOpen(true)}
+        onSignOut={handleSignOut}
         open={navOpen}
         onClose={() => setNavOpen(false)}
-        collapsed={navCollapsed}
-        onToggleCollapsed={() => setNavCollapsed((v) => !v)}
-      />
-      {/* 1. Header Global */}
-      <DashboardHeader
-        tenant={tenant}
-        plan={plan}
-        baseDomain={baseDomain}
-        onSignOut={handleSignOut}
-        onOpenSecurityModal={() => setSecurityModalOpen(true)}
       />
 
       {/* Main Container */}
       <main className={`w-full flex-1 ${showCats ? 'pb-20' : 'pb-8'}`}>
-        {/* 2. Franja de estado Glass: la acción del día a día queda siempre a la vista */}
+        {/* 1. Header único unificado (identidad de tienda + estado + telemetría sin MB + acciones) */}
         <DashboardStatusStrip
+          tenantName={tenant?.name || 'Mi Tienda'}
+          tenantHost={tenantDisplayHost}
+          storefrontHref={storefrontHref}
+          isCustomDomainActive={isCustomDomainActive}
           mediaSource={mediaSource}
           driveConnected={integration ? Boolean(integration.is_connected) : null}
           driveConnectedAt={integration?.connected_at ?? null}
@@ -1258,8 +1250,6 @@ export default function TenantDashboard() {
           lastSyncAt={integration?.last_synced_at ?? null}
           photosCount={totalPhotosCount}
           photosLimit={plan?.max_photos ?? null}
-          storageBytes={Number(tenant?.current_storage_bytes) || 0}
-          storageLimitMb={plan?.max_storage_mb ?? null}
           albumsCount={albums.length}
           onOpenNav={() => setNavOpen(true)}
           theme={shellTheme}
@@ -1442,7 +1432,6 @@ export default function TenantDashboard() {
       {/* Gatitos Neko caminando abajo: Copito, Oro y Negra */}
       <NekoParadeStage
         visible={showCats}
-        collapsed={navCollapsed}
         syncing={syncing}
         driveConnected={integration ? Boolean(integration.is_connected) : null}
         mediaSource={mediaSource}

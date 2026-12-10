@@ -62,8 +62,6 @@ describe('DashboardStatusStrip en modo Gestor Web', () => {
         onQuickUpload={onQuickUpload}
         photosCount={24}
         photosLimit={500}
-        storageBytes={12 * 1024 * 1024}
-        storageLimitMb={1024}
         albumsCount={3}
         onOpenNav={vi.fn()}
         theme="dark"
@@ -72,7 +70,9 @@ describe('DashboardStatusStrip en modo Gestor Web', () => {
     );
 
     expect(screen.getByText('Activo')).toBeTruthy();
-    expect(screen.getByText('12 MB')).toBeTruthy();
+    expect(screen.getByText('24')).toBeTruthy();
+    expect(screen.getByText('/ 500')).toBeTruthy();
+    expect(screen.queryByText(/MB/)).toBeNull();
     const uploadBtn = screen.getByRole('button', { name: /\+ Subir fotos/i });
     fireEvent.click(uploadBtn);
     expect(onQuickUpload).toHaveBeenCalledTimes(1);
