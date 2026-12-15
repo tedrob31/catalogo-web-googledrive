@@ -32,9 +32,9 @@
   --neko-card-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   --neko-lime-glow: rgba(255, 255, 255, 0.12);
 
-  /* Copito: blanco platino puro con ojos azul hielo */
-  --neko-copito-body: #f4f4f5;
-  --neko-copito-leg: #d4d4d8;
+  /* Copito: blanco puro constante en modo oscuro y claro (con contorno sutil para verse sobre fondo claro) */
+  --neko-copito-body: #ffffff;
+  --neko-copito-leg: #e4e4e7;
   --neko-copito-stroke: #a1a1aa;
   --neko-copito-ear: #e4e4e7;
   --neko-copito-collar: #bae6fd;
@@ -43,20 +43,20 @@
   --neko-copito-nose: #71717a;
   --neko-copito-whisker: #a1a1aa;
 
-  /* Oro: titanio cálido / champán sobrio */
-  --neko-oro-body: #d4d4d8;
-  --neko-oro-dark: #a1a1aa;
-  --neko-oro-stroke: #71717a;
-  --neko-oro-ear: #e4e4e7;
-  --neko-oro-collar: #f59e0b;
-  --neko-oro-eye: #050507;
-  --neko-oro-nose: #52525b;
-  --neko-oro-whisker: #71717a;
+  /* Oro: naranja dorado constante en modo oscuro y claro */
+  --neko-oro-body: #f59e0b;
+  --neko-oro-dark: #d97706;
+  --neko-oro-stroke: #b45309;
+  --neko-oro-ear: #fde68a;
+  --neko-oro-collar: #38bdf8;
+  --neko-oro-eye: #09090b;
+  --neko-oro-nose: #9a3412;
+  --neko-oro-whisker: #78350f;
 
-  /* Negra: obsidiana mate con contorno plateado y ojos azul hielo */
-  --neko-negra-body: #18181b;
+  /* Negra: negro constante con contorno plateado y ojos azul hielo */
+  --neko-negra-body: #141418;
   --neko-negra-belly: #27272a;
-  --neko-negra-leg: #111114;
+  --neko-negra-leg: #09090b;
   --neko-negra-stroke: #52525b;
   --neko-negra-ear: #3f3f46;
   --neko-negra-collar: #71717a;
@@ -88,22 +88,6 @@
   --neko-track-border: rgba(228, 228, 231, 0.95);
   --neko-card-shadow: 0 2px 12px rgba(9, 9, 11, 0.05);
   --neko-lime-glow: rgba(9, 9, 11, 0.14);
-
-  --neko-copito-body: #27272a;
-  --neko-copito-leg: #3f3f46;
-  --neko-copito-stroke: #18181b;
-  --neko-copito-eye: #38bdf8;
-
-  --neko-oro-body: #d97706;
-  --neko-oro-dark: #b45309;
-  --neko-oro-stroke: #92400e;
-  --neko-oro-eye: #09090b;
-
-  --neko-negra-body: #09090b;
-  --neko-negra-belly: #18181b;
-  --neko-negra-leg: #09090b;
-  --neko-negra-stroke: #52525b;
-  --neko-negra-eye: #bae6fd;
 }
 
 .neko-card {

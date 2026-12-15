@@ -208,26 +208,35 @@ export default function NekoParadeStage({
           className="h-full w-full transition-transform duration-150 hover:scale-110"
         >
           <svg viewBox="0 0 64 42" className="h-full w-full overflow-visible" aria-hidden="true">
-            {/* Cola geométrica */}
+            {/* Cola geométrica con contorno sutil para visibilidad en tema claro */}
+            <path
+              className="neko-tail"
+              d="M16 23 L10 17 L10 10"
+              fill="none"
+              stroke="var(--neko-copito-stroke)"
+              strokeWidth="4.6"
+              strokeLinecap="square"
+              strokeLinejoin="miter"
+            />
             <path
               className="neko-tail"
               d="M16 23 L10 17 L10 10"
               fill="none"
               stroke="var(--neko-copito-body)"
-              strokeWidth="3.5"
+              strokeWidth="2.6"
               strokeLinecap="square"
               strokeLinejoin="miter"
             />
             {/* Patas pixel-geométricas */}
-            <rect className="neko-leg-bl" x="18" y="29" width="4" height="9" fill="var(--neko-copito-leg)" />
-            <rect className="neko-leg-br" x="24" y="29" width="4" height="9" fill="var(--neko-copito-body)" />
-            <rect className="neko-leg-fl" x="39" y="29" width="4" height="9" fill="var(--neko-copito-leg)" />
-            <rect className="neko-leg-fr" x="45" y="29" width="4" height="9" fill="var(--neko-copito-body)" />
+            <rect className="neko-leg-bl" x="18" y="29" width="4" height="9" fill="var(--neko-copito-leg)" stroke="var(--neko-copito-stroke)" strokeWidth="0.7" />
+            <rect className="neko-leg-br" x="24" y="29" width="4" height="9" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="0.7" />
+            <rect className="neko-leg-fl" x="39" y="29" width="4" height="9" fill="var(--neko-copito-leg)" stroke="var(--neko-copito-stroke)" strokeWidth="0.7" />
+            <rect className="neko-leg-fr" x="45" y="29" width="4" height="9" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="0.7" />
             <g className="neko-body-group">
               {/* Cuerpo estilizado */}
-              <polygon points="16,20 48,20 50,30 16,30" fill="var(--neko-copito-body)" />
+              <polygon points="16,20 48,20 50,30 16,30" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="1" />
               {/* Cabeza angular + orejas afiladas */}
-              <polygon points="41,10 43,3 48,10 53,10 57,3 59,10 59,22 41,22" fill="var(--neko-copito-body)" />
+              <polygon points="41,10 43,3 48,10 53,10 57,3 59,10 59,22 41,22" fill="var(--neko-copito-body)" stroke="var(--neko-copito-stroke)" strokeWidth="1" />
               {/* Ojos ópticos */}
               <g className="neko-eyes">
                 <rect x="46" y="13.5" width="2.4" height="2.4" fill="var(--neko-copito-eye)" />
