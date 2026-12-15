@@ -670,7 +670,7 @@ export default function BrandingTab({
                   </div>
                   <p className="flex w-full flex-wrap items-center gap-1.5 text-[11.5px] text-shell-muted">
                     <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-shell-accent" />
-                    Las imágenes del catálogo se siguen sirviendo desde el CDN.
+                    Las imágenes de tu catálogo seguirán cargando a máxima velocidad.
                   </p>
                 </Row>
               </>

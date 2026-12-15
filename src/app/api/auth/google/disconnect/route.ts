@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
 
     if (dbError) {
       console.error('[Google OAuth] Error limpiando tokens en Supabase:', dbError);
-      return NextResponse.json({ error: 'Error al limpiar tokens en la base de datos' }, { status: 500 });
+      return NextResponse.json({ error: 'No se pudo desvincular la cuenta. Intenta de nuevo.' }, { status: 500 });
     }
 
     // 3. Invalidar la memoria RAM del catálogo para este tenant
@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Cuenta de Google Drive desvinculada y tokens revocados correctamente.',
+      message: 'Cuenta de Google Drive desvinculada correctamente.',
     });
   } catch (err) {
     console.error('[Google OAuth] Error general en disconnect:', err);

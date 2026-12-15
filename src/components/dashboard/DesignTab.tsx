@@ -338,7 +338,7 @@ export default function DesignTab({
 
       {/* ---------- 5. Visor ---------- */}
       <Section id="h-visor" title="Visor de fotos">
-        <Row label="Descarga de fotos" hint="Botón de descarga en alta resolución, servido desde R2">
+        <Row label="Descarga de fotos" hint="Permite a tus clientes descargar cada foto en alta calidad">
           <Switch
             checked={Boolean(configForm.allow_photo_download)}
             onChange={() => set({ allow_photo_download: !configForm.allow_photo_download })}

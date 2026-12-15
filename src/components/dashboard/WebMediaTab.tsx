@@ -599,7 +599,7 @@ export default function WebMediaTab({
       title: `Eliminar carpeta "${album.name}"`,
       message: `Se eliminará la carpeta completa junto con ${
         subCount > 0 ? 'todas sus subcarpetas y ' : ''
-      }sus fotos (${directPhotos} directas) del catálogo y de Cloudflare R2.`,
+      }sus fotos (${directPhotos} directas) de tu catálogo de forma permanente.`,
       confirmLabel: 'Eliminar carpeta',
       onConfirm: async () => {
         setConfirmState((p) => ({ ...p, isOpen: false }));
@@ -651,7 +651,7 @@ export default function WebMediaTab({
     setConfirmState({
       isOpen: true,
       title: `Eliminar ${ids.length} imagen(es)`,
-      message: `Se eliminarán ${ids.length} fotos seleccionadas del catálogo y del almacenamiento en R2. Esta acción no se puede deshacer.`,
+      message: `Se eliminarán ${ids.length} fotos seleccionadas de tu catálogo. Esta acción no se puede deshacer.`,
       confirmLabel: `Eliminar (${ids.length})`,
       onConfirm: async () => {
         setConfirmState((p) => ({ ...p, isOpen: false }));

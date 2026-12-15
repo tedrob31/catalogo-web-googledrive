@@ -61,7 +61,7 @@ export default function HistoryTab({ logs = [] }: HistoryTabProps) {
 
                 <div className="shrink-0 text-[12px] sm:text-right">
                   <div className="tabular-nums text-shell-ink">
-                    <b className="font-semibold">{log.items_processed || 0}</b> subidas a R2
+                    <b className="font-semibold">{log.items_processed || 0}</b> fotos nuevas
                   </div>
                   <div className="text-[11px] tabular-nums text-shell-muted">
                     {log.total_photos || 0} fotos en el catálogo

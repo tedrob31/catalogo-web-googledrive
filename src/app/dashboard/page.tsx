@@ -552,9 +552,8 @@ export default function TenantDashboard() {
       isOpen: true,
       title: 'Desvincular cuenta de Google Drive',
       message:
-        '• Se revocará el acceso ante los servidores de Google OAuth.\n' +
-        '• Se eliminarán los tokens almacenados en la base de datos.\n' +
-        '• La sincronización quedará en pausa hasta volver a vincular.',
+        '• Se cerrará la conexión con tu cuenta de Google Drive.\n' +
+        '• La sincronización quedará en pausa hasta que vuelvas a conectarla.',
       confirmLabel: 'Desvincular Drive',
       tone: 'danger',
       onConfirm: async () => {
@@ -564,7 +563,7 @@ export default function TenantDashboard() {
           const res = await fetch('/api/auth/google/disconnect', { method: 'POST' });
           const data = await res.json();
           if (data.success) {
-            pushToast('ok', 'Cuenta de Google Drive desvinculada y tokens revocados.');
+            pushToast('ok', 'Cuenta de Google Drive desvinculada correctamente.');
             setSelectedCatalogFolder(null);
             setSelectedCoverFolder(null);
             setIntegration(null);
@@ -829,7 +828,7 @@ export default function TenantDashboard() {
         title: 'Cambio a Google Drive bloqueado',
         message: `Tu Gestor Web tiene ${totalPhotosCount} foto(s) y ${nonRootAlbumsCount} carpeta(s). Google Drive solo funciona en modo lectura y no permite migrar archivos desde la web.`,
         warningText:
-          'Para volver a Google Drive debes vaciar primero todo tu catálogo web. Esto eliminará permanentemente las carpetas y fotos actuales almacenadas en R2.',
+          'Para volver a Google Drive debes vaciar primero todo tu catálogo web. Esto eliminará permanentemente las carpetas y fotos actuales de tu catálogo web.',
         requireText: 'VACIAR Y USAR DRIVE',
         countdownSeconds: 5,
         confirmLabel: 'Vaciar Gestor Web y usar Drive',

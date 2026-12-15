@@ -254,7 +254,7 @@ export default function LoginPage() {
           <div className="relative z-10 flex items-center justify-between">
             <span className="inline-flex items-center gap-2 rounded-full border border-shell-line-strong bg-shell-raised px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-shell-ink-soft">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-shell-accent" />
-              <span>{isSuperAdminHost ? 'Consola Maestra' : 'C4T Studio Engine'}</span>
+              <span>{isSuperAdminHost ? 'Consola Maestra' : 'C4TALOGO STUDIO'}</span>
             </span>
             <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-shell-muted">
               MIAU MIAU
