@@ -55,6 +55,9 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
     const [activePath, setActivePath] = useState<Album[]>(initialPath || (rootAlbum ? [rootAlbum] : []));
     const [searchQuery, setSearchQuery] = useState('');
     const [lightboxPhotoIndex, setLightboxPhotoIndex] = useState<number>(-1);
+    const lightboxIndexRef = useRef<number>(-1);
+    const lightboxHistoryPushedRef = useRef<boolean>(false);
+    lightboxIndexRef.current = lightboxPhotoIndex;
     const [downloadStatus, setDownloadStatus] = useState<'idle' | 'downloading' | 'done'>('idle');
     const downloadingRef = useRef(false);
     const downloadResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -298,14 +301,28 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
     // Soporte para botones de Atrás / Adelante del navegador y celular (0ms)
     useEffect(() => {
         const handlePopState = () => {
+            // 1. Si el Lightbox estaba abierto, cerrarlo siempre primero para evitar modal negro pegado
+            if (lightboxIndexRef.current >= 0) {
+                lightboxHistoryPushedRef.current = false;
+                setLightboxPhotoIndex(-1);
+            }
+
             if (!rootAlbum) return;
             const segments = window.location.pathname.split('/').filter(Boolean);
-            if (segments.length === 0) {
-                setActivePath([rootAlbum]);
-                return;
-            }
-            const found = findAlbumBySlugPath(rootAlbum, segments);
-            setActivePath(found || [rootAlbum]);
+            const targetPath =
+                segments.length === 0
+                    ? [rootAlbum]
+                    : findAlbumBySlugPath(rootAlbum, segments) || [rootAlbum];
+
+            setActivePath((prev) => {
+                if (
+                    prev.length === targetPath.length &&
+                    prev.every((alb, idx) => alb.id === targetPath[idx].id)
+                ) {
+                    return prev;
+                }
+                return targetPath;
+            });
         };
 
         window.addEventListener('popstate', handlePopState);
@@ -348,6 +365,8 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
 
     const handleNavigate = (album: Album) => {
         setSearchQuery('');
+        lightboxHistoryPushedRef.current = false;
+        setLightboxPhotoIndex(-1);
 
         let newPath: Album[];
         if (isSearching && rootAlbum) {
@@ -371,6 +390,8 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
 
     const handleBack = () => {
         if (activePath.length > 1) {
+            lightboxHistoryPushedRef.current = false;
+            setLightboxPhotoIndex(-1);
             const newPath = activePath.slice(0, -1);
             setActivePath(newPath);
             const newUrl = constructUrl(newPath);
@@ -381,6 +402,8 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
     };
 
     const handleBreadcrumb = (index: number) => {
+        lightboxHistoryPushedRef.current = false;
+        setLightboxPhotoIndex(-1);
         const newPath = activePath.slice(0, index + 1);
         setActivePath(newPath);
         const newUrl = constructUrl(newPath);
@@ -389,9 +412,26 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
         triggerBackgroundRefresh();
     };
 
-    // Lightbox handlers
-    const openLightbox = (index: number) => setLightboxPhotoIndex(index);
-    const closeLightbox = () => setLightboxPhotoIndex(-1);
+    // Lightbox handlers con soporte nativo para botón Atrás del navegador / celular
+    const openLightbox = (index: number) => {
+        if (typeof window !== 'undefined' && !lightboxHistoryPushedRef.current) {
+            window.history.pushState(
+                { ...(window.history.state || {}), c4tLightbox: true },
+                '',
+                window.location.href
+            );
+            lightboxHistoryPushedRef.current = true;
+        }
+        setLightboxPhotoIndex(index);
+    };
+
+    const closeLightbox = () => {
+        setLightboxPhotoIndex(-1);
+        if (typeof window !== 'undefined' && lightboxHistoryPushedRef.current) {
+            lightboxHistoryPushedRef.current = false;
+            window.history.back();
+        }
+    };
 
     const isWhiteColor = !config.secondaryColor || config.secondaryColor.toLowerCase() === '#ffffff' || config.secondaryColor.toLowerCase() === '#fff';
     const hasCustomBgColor = !isWhiteColor;
@@ -759,8 +799,8 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
 
             {/* Lightbox Overlay con carga progresiva y descarga directa desde Cloudflare R2 */}
             <Lightbox
-                open={lightboxPhotoIndex >= 0}
-                close={() => setLightboxPhotoIndex(-1)}
+                open={lightboxPhotoIndex >= 0 && lightboxPhotoIndex < visiblePhotos.length}
+                close={closeLightbox}
                 index={lightboxPhotoIndex}
                 slides={visiblePhotos.map(p => {
                     const w = p.width || 1080;
