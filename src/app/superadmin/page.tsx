@@ -25,6 +25,7 @@ import {
 } from 'react-icons/fa';
 import ShellToastStack, { ShellToastItem } from '@/components/dashboard/ShellToast';
 import ShellConfirmModal from '@/components/dashboard/ShellConfirmModal';
+import StudioLoader from '@/components/StudioLoader';
 
 export const dynamic = 'force-dynamic';
 
@@ -639,14 +640,7 @@ export default function SuperAdminDashboard() {
   const rootCls = shellTheme === 'light' ? 'theme-light' : '';
 
   if (loading) {
-    return (
-      <div className={`min-h-screen bg-shell-bg text-shell-ink flex items-center justify-center p-4 ${rootCls}`}>
-        <div className="flex items-center gap-3 text-shell-muted">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-shell-accent border-t-transparent" />
-          <span className="text-[13px] font-medium">Cargando Consola SuperAdmin…</span>
-        </div>
-      </div>
-    );
+    return <StudioLoader label="Cargando Consola SuperAdmin..." theme={shellTheme} />;
   }
 
   if (accessDenied) {

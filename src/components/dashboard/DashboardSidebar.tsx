@@ -112,7 +112,7 @@ export default function DashboardSidebar({
 
       <aside
         aria-label="Secciones del panel"
-        className={`fixed left-0 top-0 z-50 flex h-screen w-[252px] select-none flex-col border-r border-shell-line bg-shell-surface transition-transform duration-200 lg:z-30 ${
+        className={`fixed left-0 top-0 z-50 flex h-[100dvh] w-[252px] select-none flex-col border-r border-shell-line bg-shell-surface transition-transform duration-200 lg:z-30 ${
           open ? 'translate-x-0' : '-translate-x-full'
         } lg:translate-x-0`}
       >
@@ -172,7 +172,7 @@ export default function DashboardSidebar({
         )}
 
         {/* Navegación principal */}
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-3.5 sm:space-y-5 sm:py-4">
           {/* Fuente del Catálogo */}
           <div>
             <div className="px-2.5 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-shell-muted">
@@ -299,7 +299,7 @@ export default function DashboardSidebar({
         </nav>
 
         {/* Pie del Sidebar: Cuota de fotos + Acciones de cuenta (Contraseña / Cerrar Sesión) */}
-        <div className="space-y-3 border-t border-shell-line bg-shell-bg/40 px-3.5 py-3">
+        <div className="shrink-0 space-y-2.5 border-t border-shell-line bg-shell-bg/40 px-3.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {hasQuota ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between text-[11.5px]">

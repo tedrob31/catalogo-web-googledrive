@@ -19,6 +19,7 @@ import ShellToastStack, { ShellToastItem } from '@/components/dashboard/ShellToa
 import ShellConfirmModal from '@/components/dashboard/ShellConfirmModal';
 import CoverSelectorModal from '@/components/dashboard/CoverSelectorModal';
 import AccountSecurityModal from '@/components/dashboard/AccountSecurityModal';
+import StudioLoader from '@/components/StudioLoader';
 import StorefrontBuilder from '@/components/admin/StorefrontBuilder';
 import AnalyticsDashboard from '@/components/AnalyticsDashboard';
 import { ImageProfiles, optimizeWallpaperUrl } from '@/lib/cloudflare-images';
@@ -1185,14 +1186,7 @@ export default function TenantDashboard() {
   const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || 'c4talogo.com';
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-shell-bg text-shell-ink flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <FaSync className="animate-spin text-3xl text-shell-accent" />
-          <p className="text-shell-muted font-mono text-xs tracking-wide">Cargando panel de inquilino...</p>
-        </div>
-      </div>
-    );
+    return <StudioLoader label="Cargando panel de inquilino..." theme={shellTheme} />;
   }
 
   // Si el usuario no tiene ninguna tienda asignada (no autorizado en fase beta)

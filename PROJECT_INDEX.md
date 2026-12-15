@@ -34,7 +34,7 @@ Este documento es el **mapa maestro** del repositorio para asistentes de IA (Ant
 | Archivo | Tipo | Responsabilidad |
 | :--- | :--- | :--- |
 | `src/proxy.ts` | Edge Proxy (Next 16) | Enrutador multi-tenant (`app.c4talogo.com` → `/superadmin`, `[sub].c4talogo.com` / dominio propio → `/t/[subdomain]`). Bloquea `/t` y `/t/*` con `404` en todos los hosts. |
-| `src/app/layout.tsx` | Root Layout | Layout base, fuentes y estilos globales (`src/app/globals.css`). |
+| `src/app/layout.tsx` / `src/app/loading.tsx` | Root Layout & Loader | Layout base, fuentes/estilos globales (`src/app/globals.css`) y pantalla de carga global (`StudioLoader`). |
 | `src/app/page.tsx` | Server Component | Landing principal de `c4talogo.com` (alterna entre `LandingNeko`, `LandingMinimal` y `LandingClassic` vía `system-settings.ts`). |
 | `src/app/login/page.tsx` | Client Component | Login unificado (Email/Contraseña + Google OAuth + Cloudflare Turnstile + solicitud de recuperación de contraseña). |
 | `src/app/reset-password/page.tsx` | Client Component | Restablecimiento de contraseña vía PKCE/OTP; invoca `signOut({ scope: 'others' })` al actualizar. |
@@ -132,7 +132,7 @@ Este documento es el **mapa maestro** del repositorio para asistentes de IA (Ant
 
 ## 4. Componentes UI (`src/components`)
 
-- **Catálogo público**: `CatalogView.tsx`, `CatalogNotFound.tsx`, `PhotoCard.tsx`, `AlbumCard.tsx`, `SeasonalEffects.tsx`, `ClickEffects.tsx`, `ClientGatekeeper.tsx`, `AnalyticsDashboard.tsx`.
+- **Catálogo público y sistema**: `CatalogView.tsx`, `CatalogNotFound.tsx`, `StudioLoader.tsx`, `PhotoCard.tsx`, `AlbumCard.tsx`, `SeasonalEffects.tsx`, `ClickEffects.tsx`, `ClientGatekeeper.tsx`, `AnalyticsDashboard.tsx`.
 - **Auth**: `auth/TurnstileWidget.tsx`.
 - **Landing**: `landing/LandingNeko.tsx`, `landing/LandingMinimal.tsx`, `landing/LandingClassic.tsx`.
 - **Dashboard (`dashboard/`)**: `DashboardHeader.tsx`, `DashboardSidebar.tsx`, `DashboardStatusStrip.tsx`, `MediaSourceSwitcher.tsx`, `DriveTab.tsx`, `WebMediaTab.tsx`, `BrandingTab.tsx`, `DesignTab.tsx`, `EffectsTab.tsx`, `HistoryTab.tsx`, `CoverSelectorModal.tsx`, `AccountSecurityModal.tsx`, `ShellConfirmModal.tsx`, `ShellToast.tsx`, `NekoParadeStage.tsx`.
