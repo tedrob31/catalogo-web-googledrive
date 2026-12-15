@@ -210,6 +210,13 @@ export default function WebMediaTab({
     targetAlbumId: '',
     submitting: false,
   });
+  const [moveSearchQuery, setMoveSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (moveModal.open) {
+      setMoveSearchQuery('');
+    }
+  }, [moveModal.open]);
 
   // Modal de vista previa de foto
   const [previewPhoto, setPreviewPhoto] = useState<WebMediaPhoto | null>(null);
@@ -340,6 +347,63 @@ export default function WebMediaTab({
   }, [currentFolderId, albumMap]);
 
   const currentAlbum = currentFolderId ? albumMap.get(currentFolderId) || null : null;
+
+  // Destinos disponibles para el modal "Mover carpeta o fotos" con ruta legible y búsqueda en vivo
+  const moveDestinationOptions = useMemo(() => {
+    if (!moveModal.open) return [];
+
+    // Al mover una carpeta, excluir la propia carpeta y todos sus descendientes
+    const excludedIds = new Set<string>();
+    if (moveModal.type === 'album' && moveModal.albumId) {
+      const stack = [moveModal.albumId];
+      while (stack.length > 0) {
+        const id = stack.pop()!;
+        if (excludedIds.has(id)) continue;
+        excludedIds.add(id);
+        const children = subAlbumsByParent.get(id) || [];
+        children.forEach((child) => stack.push(child.id));
+      }
+    }
+
+    const buildBreadcrumb = (album: WebMediaAlbum): string => {
+      if (album.isRoot) return 'Raíz del catálogo';
+      const names: string[] = [];
+      let cursor = album.parent_id;
+      const seen = new Set<string>([album.id]);
+      while (cursor && !seen.has(cursor)) {
+        seen.add(cursor);
+        const parent = albumMap.get(cursor);
+        if (!parent) break;
+        names.unshift(parent.isRoot ? 'Inicio' : parent.name);
+        if (parent.isRoot || !parent.parent_id) break;
+        cursor = parent.parent_id;
+      }
+      return names.length > 0 ? names.join(' / ') : 'Inicio';
+    };
+
+    const q = moveSearchQuery.trim().toLowerCase();
+
+    return albums
+      .filter((a) => !excludedIds.has(a.id))
+      .map((a) => ({
+        album: a,
+        label: a.isRoot ? 'Inicio (Raíz del catálogo)' : a.name,
+        parentTrail: buildBreadcrumb(a),
+      }))
+      .filter((item) => {
+        if (!q) return true;
+        return (
+          item.label.toLowerCase().includes(q) ||
+          item.parentTrail.toLowerCase().includes(q) ||
+          (item.album.path || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        if (a.album.isRoot && !b.album.isRoot) return -1;
+        if (!a.album.isRoot && b.album.isRoot) return 1;
+        return a.label.localeCompare(b.label, 'es', { numeric: true, sensitivity: 'base' });
+      });
+  }, [moveModal.open, moveModal.type, moveModal.albumId, albums, albumMap, subAlbumsByParent, moveSearchQuery]);
 
   // Subcarpetas y fotos visibles (normal o por búsqueda global)
   const trimmedSearch = searchQuery.trim().toLowerCase();
@@ -1724,47 +1788,133 @@ export default function WebMediaTab({
         </div>
       )}
 
-      {/* Modal: Mover carpeta o fotos */}
+      {/* Modal: Mover carpeta o fotos con buscador interactivo */}
       {moveModal.open && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-shell-bg/80 p-4">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-shell-bg/80 p-4 backdrop-blur-xs"
+          onClick={() => !moveModal.submitting && setMoveModal((p) => ({ ...p, open: false }))}
+        >
           <form
             onSubmit={handleSubmitMoveModal}
-            className="w-full max-w-md rounded-lg border border-shell-line-strong bg-shell-surface p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-xl border border-shell-line-strong bg-shell-surface p-5 shadow-2xl"
           >
-            <h3 className="text-[15px] font-semibold text-shell-ink">
-              {moveModal.type === 'album'
-                ? 'Mover carpeta a…'
-                : `Mover ${moveModal.photoIds.length} foto(s) a…`}
-            </h3>
-            <select
-              value={moveModal.targetAlbumId}
-              onChange={(e) => setMoveModal((p) => ({ ...p, targetAlbumId: e.target.value }))}
-              className="mt-3 h-[38px] w-full rounded-md border border-shell-line bg-shell-bg px-3 text-[13px] text-shell-ink focus:border-shell-accent focus:outline-none"
-            >
-              {albums
-                .filter((a) => a.id !== moveModal.albumId)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.isRoot ? 'Inicio (Raíz del catálogo)' : `${a.path || a.name} (${a.name})`}
-                  </option>
-                ))}
-            </select>
-            <div className="mt-4 flex justify-end gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[15px] font-semibold text-shell-ink">
+                {moveModal.type === 'album'
+                  ? 'Mover carpeta a…'
+                  : `Mover ${moveModal.photoIds.length} foto(s) a…`}
+              </h3>
               <button
                 type="button"
                 disabled={moveModal.submitting}
                 onClick={() => setMoveModal((p) => ({ ...p, open: false }))}
-                className="rounded-md border border-shell-line-strong bg-shell-raised px-3 py-1.5 text-[12.5px] font-medium text-shell-ink-soft hover:text-shell-ink cursor-pointer"
+                aria-label="Cerrar selector de destino"
+                className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg text-shell-muted hover:bg-shell-raised hover:text-shell-ink"
               >
-                Cancelar
+                <FaTimes className="text-[11px]" />
               </button>
-              <button
-                type="submit"
-                disabled={moveModal.submitting || !moveModal.targetAlbumId}
-                className="rounded-md border border-shell-accent bg-shell-accent px-4 py-1.5 text-[12.5px] font-semibold text-shell-accent-ink disabled:opacity-50 cursor-pointer"
-              >
-                {moveModal.submitting ? 'Moviendo…' : 'Mover aquí'}
-              </button>
+            </div>
+
+            {/* Buscador instantáneo de carpeta destino */}
+            <div className="relative mt-3">
+              <FaSearch
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-shell-muted"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                autoFocus
+                aria-label="Buscar carpeta destino"
+                value={moveSearchQuery}
+                onChange={(e) => setMoveSearchQuery(e.target.value)}
+                placeholder="Buscar carpeta destino..."
+                className="h-[38px] w-full rounded-lg border border-shell-line-strong bg-shell-bg pl-8 pr-8 text-[12.5px] text-shell-ink placeholder:text-shell-muted focus:border-shell-accent focus:outline-none"
+              />
+              {moveSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setMoveSearchQuery('')}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-[11px] text-shell-muted hover:text-shell-ink"
+                >
+                  <FaTimes />
+                </button>
+              )}
+            </div>
+
+            {/* Lista filtrable de carpetas destino */}
+            <div
+              role="listbox"
+              aria-label="Carpetas disponibles"
+              className="mt-3 min-h-0 flex-1 space-y-1 overflow-y-auto rounded-lg border border-shell-line bg-shell-bg/60 p-1.5"
+              style={{ maxHeight: '260px' }}
+            >
+              {moveDestinationOptions.length === 0 ? (
+                <div className="py-8 text-center font-mono text-[11.5px] text-shell-muted">
+                  No se encontraron carpetas para &quot;{moveSearchQuery}&quot;
+                </div>
+              ) : (
+                moveDestinationOptions.map(({ album, label, parentTrail }) => {
+                  const selected = moveModal.targetAlbumId === album.id;
+                  return (
+                    <button
+                      key={album.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => setMoveModal((p) => ({ ...p, targetAlbumId: album.id }))}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg border px-3 py-2 text-left transition ${
+                        selected
+                          ? 'border-shell-accent bg-shell-raised text-shell-ink'
+                          : 'border-transparent text-shell-ink-soft hover:bg-shell-raised/70 hover:text-shell-ink'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {selected ? (
+                          <FaFolderOpen className="h-3.5 w-3.5 shrink-0 text-shell-accent" aria-hidden="true" />
+                        ) : (
+                          <FaFolder className="h-3.5 w-3.5 shrink-0 text-shell-muted" aria-hidden="true" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate text-[12.5px] font-semibold text-shell-ink">
+                            {label}
+                          </div>
+                          <div className="truncate font-mono text-[10px] text-shell-muted">
+                            {parentTrail}
+                          </div>
+                        </div>
+                      </div>
+                      {selected && (
+                        <FaCheckCircle className="h-3.5 w-3.5 shrink-0 text-shell-accent" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-2 border-t border-shell-line pt-3">
+              <span className="truncate font-mono text-[10.5px] text-shell-muted">
+                {moveDestinationOptions.length} {moveDestinationOptions.length === 1 ? 'destino' : 'destinos'}
+              </span>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={moveModal.submitting}
+                  onClick={() => setMoveModal((p) => ({ ...p, open: false }))}
+                  className="cursor-pointer rounded-lg border border-shell-line-strong bg-shell-raised px-3 py-1.5 text-[12.5px] font-medium text-shell-ink-soft hover:text-shell-ink"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={moveModal.submitting || !moveModal.targetAlbumId}
+                  className="cursor-pointer rounded-lg border border-shell-accent bg-shell-accent px-4 py-1.5 text-[12.5px] font-semibold text-shell-accent-ink disabled:opacity-50"
+                >
+                  {moveModal.submitting ? 'Moviendo…' : 'Mover aquí'}
+                </button>
+              </div>
             </div>
           </form>
         </div>
