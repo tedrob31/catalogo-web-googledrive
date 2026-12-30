@@ -120,5 +120,12 @@ Al crear o modificar cualquier tabla, endpoint API o flujo nuevo, **siempre** cu
 * [PROJECT_INDEX.md](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/PROJECT_INDEX.md) es el índice maestro de ubicación de archivos del repositorio.
 * **Regla obligatoria:** Siempre que crees, renombres, muevas o elimines un archivo relevante (página, ruta `/api/*`, librería en `src/lib/`, componente, script en `scripts/`, migración en `supabase/migrations/` o archivo de test), **actualiza `PROJECT_INDEX.md` en el mismo cambio** para mantener el mapa sincronizado con el código real y evitar que futuros agentes tengan que escanear todo el proyecto.
 
+### 13. Convenciones Visuales y UX (Obsidian Studio / Studio Paper — 2026-12)
+* **Sistema de tema del panel y login ([src/app/globals.css](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/src/app/globals.css)):** Modo oscuro **Obsidian Studio** (`#050507`/`#0b0b0e`/`#121216`, acento `#f4f4f5`) y modo claro **Studio Paper** (`#fafafa`/`#ffffff`, acento `#09090b`), siempre mediante tokens `--color-shell-*` (validados por `tests/design-invariants.test.mjs`).
+* **Loaders acotados:** **PROHIBIDO** crear un `src/app/loading.tsx` en la raíz, porque Next.js App Router envolvería los catálogos públicos (`/t/[subdomain]`) al usar el botón Atrás. `StudioLoader` se mantiene acotado únicamente a [src/app/dashboard/loading.tsx](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/src/app/dashboard/loading.tsx) y [src/app/superadmin/loading.tsx](file:///c:/Users/teddy/Documents/PROYECTO%20GOOGLE%20ANTIGRAVITY/src/app/superadmin/loading.tsx).
+* **Copy sin tecnicismos en UI de inquilinos:** Evitar términos de infraestructura (`R2`, `Cloudflare`, `CDN`, `OAuth`, `tokens`, `Supabase`) en textos visibles para dueños de tienda (salvo el bloque técnico de **Registro DNS** para dominio propio y los logs internos del servidor/contenedor).
+* **Sidebar móvil y gatitos:** Usar `h-[100dvh]` en el cajón móvil (`DashboardSidebar.tsx`) para que **Contraseña** y **Salir** no queden ocultos tras la barra del navegador; los colores de **Copito** (blanco), **Oro** (naranja) y **Negra** (negro) en `NekoParadeStage.tsx` son constantes en ambos temas.
+* **Confirmaciones de alta seguridad y Lightbox:** Cambios críticos de fuente (Drive ↔ Gestor Web) o carpeta sincronizada exigen `ShellConfirmModal` con cuenta regresiva (`5s`) y frase escrita; en `CatalogView.tsx`, el Lightbox registra entrada en `history` para que el botón Atrás cierre primero la foto y nunca quede un modal negro pegado.
+
 
 

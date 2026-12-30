@@ -1391,6 +1391,19 @@ export default function TenantDashboard() {
             availableCovers={availableCovers}
             allAlbums={tenantAlbums}
             allAlbumUrls={tenantAlbumUrls}
+            seedAlbums={albums.map((a) => ({
+              id: a.id,
+              name: a.name,
+              slug: a.slug,
+              path: a.path,
+              coverUrl: configForm.folder_covers?.[a.id] || a.coverPhotoUrl || a.firstPhotoThumb || '',
+            }))}
+            brandPreview={{
+              siteTitle: configForm.title || tenant?.name || 'Mi Tienda',
+              primaryColor: configForm.primary_color || '#111827',
+              secondaryColor: configForm.secondary_color || '#ffffff',
+              textColor: configForm.text_color || '#0f172a',
+            }}
             onNotify={pushToast}
           />
         )}

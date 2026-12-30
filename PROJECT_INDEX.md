@@ -36,14 +36,14 @@ Este documento es el **mapa maestro** del repositorio para asistentes de IA (Ant
 | `src/proxy.ts` | Edge Proxy (Next 16) | Enrutador multi-tenant (`app.c4talogo.com` → `/superadmin`, `[sub].c4talogo.com` / dominio propio → `/t/[subdomain]`). Bloquea `/t` y `/t/*` con `404` en todos los hosts. |
 | `src/app/layout.tsx` | Root Layout | Layout base, fuentes y estilos globales (`src/app/globals.css`). |
 | `src/app/page.tsx` | Server Component | Landing principal de `c4talogo.com` (alterna entre `LandingNeko`, `LandingMinimal` y `LandingClassic` vía `system-settings.ts`). |
-| `src/app/login/page.tsx` | Client Component | Login unificado (Email/Contraseña + Google OAuth + Cloudflare Turnstile + solicitud de recuperación de contraseña). |
+| `src/app/login/page.tsx` | Client Component | Login unificado Obsidian Studio / Studio Paper en layout split editorial (heredado por `c4talogo.com/login` y `app.c4talogo.com/login`; Email/Contraseña + Google OAuth + Turnstile + recuperación). |
 | `src/app/reset-password/page.tsx` | Client Component | Restablecimiento de contraseña vía PKCE/OTP; invoca `signOut({ scope: 'others' })` al actualizar. |
 | `src/app/dashboard/page.tsx` / `loading.tsx` | Client Component | Panel de control del dueño de tienda (Drive, Gestor Web, Marca/SEO, Diseño, Efectos, Storefront, Analíticas, Historial) y loader `StudioLoader`. |
 | `src/app/superadmin/page.tsx` / `loading.tsx` | Client Component | Panel maestro (`app.c4talogo.com`) exclusivo para `role = 'superadmin'` (tiendas, planes, whitelist, dominios propios, configuración global) y loader `StudioLoader`. |
 | `src/app/t/[subdomain]/[[...slug]]/page.tsx` | Server Component | Renderizador del catálogo público por subdominio o dominio propio con SEO dinámico y `loadTenantCatalog`. |
 | `src/app/robots.ts` / `src/app/sitemap.ts` | Dynamic Metadata | `robots.txt` (usa `loadTenantSeoMeta`) y `sitemap.xml` dinámicos por host. |
 | `src/app/privacy/page.tsx` / `src/app/terms/page.tsx` | Server Components | Política de Privacidad (cláusula *Limited Use* de Google) y Términos de Servicio. |
-| `src/app/maintenance/page.tsx` / `src/app/not-found.tsx` | Server Components | Pantallas de tienda suspendida/mantenimiento y 404. |
+| `src/app/maintenance/page.tsx` / `src/app/not-found.tsx` | Server Components | Pantalla de tienda suspendida/mantenimiento y 404 interactivo (`CatalogNotFound`). |
 | `src/app/modaadmin/page.tsx` | Server Component | Ruta legacy; redirige a `/dashboard`. |
 
 ---
@@ -136,7 +136,7 @@ Este documento es el **mapa maestro** del repositorio para asistentes de IA (Ant
 - **Auth**: `auth/TurnstileWidget.tsx`.
 - **Landing**: `landing/LandingNeko.tsx`, `landing/LandingMinimal.tsx`, `landing/LandingClassic.tsx`.
 - **Dashboard (`dashboard/`)**: `DashboardHeader.tsx`, `DashboardSidebar.tsx`, `DashboardStatusStrip.tsx`, `MediaSourceSwitcher.tsx`, `DriveTab.tsx`, `WebMediaTab.tsx`, `BrandingTab.tsx`, `DesignTab.tsx`, `EffectsTab.tsx`, `HistoryTab.tsx`, `CoverSelectorModal.tsx`, `AccountSecurityModal.tsx`, `ShellConfirmModal.tsx`, `ShellToast.tsx`, `NekoParadeStage.tsx`.
-- **Storefront (`admin/` y `storefront/`)**: `admin/StorefrontBuilder.tsx`, `storefront/StorefrontView.tsx`, `HeroBanner.tsx`, `CategoryCarousel.tsx`, `PromoGrid.tsx`, `ClassicGrid.tsx`, `RichTextBlock.tsx`.
+- **Storefront (`admin/` y `storefront/`)**: `admin/StorefrontBuilder.tsx`, `storefront/StorefrontView.tsx`, `HeroBanner.tsx`, `HeroSplit.tsx`, `RetailMosaic.tsx`, `CategoryPills.tsx`, `CategoryCarousel.tsx`, `PromoGrid.tsx`, `ClassicGrid.tsx`, `RichTextBlock.tsx`.
 
 ---
 

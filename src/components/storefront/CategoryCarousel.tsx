@@ -1,94 +1,121 @@
 'use client';
 
-import Image from 'next/image';
-
+import type { MouseEvent } from 'react';
 import { StorefrontBlock } from '@/lib/storefront';
 import { sanitizeSafeHref } from '@/lib/safe-redirect';
 
 interface CategoryCarouselProps {
     block: StorefrontBlock;
     isPreview?: boolean;
+    forceMobile?: boolean;
+    onNavigateHref?: (href: string) => void;
 }
 
-export default function CategoryCarousel({ block, isPreview }: CategoryCarouselProps) {
+export default function CategoryCarousel({
+    block,
+    isPreview,
+    forceMobile = false,
+    onNavigateHref,
+}: CategoryCarouselProps) {
     if (!block.items || block.items.length === 0) return null;
 
     let aspectClass = 'aspect-square';
-    if (block.aspectRatio === 'portrait') aspectClass = 'aspect-[4/5]';
-    if (block.aspectRatio === 'auto') aspectClass = 'aspect-[4/5]'; // Default for carousel
-    if (block.aspectRatio === 'intrinsic') aspectClass = ''; // Mantiene ratio original
+    if (block.aspectRatio === 'portrait' || block.aspectRatio === 'auto' || !block.aspectRatio) {
+        aspectClass = 'aspect-[4/5]';
+    }
+    if (block.aspectRatio === 'intrinsic') aspectClass = '';
 
-    let spacingClass = 'my-6'; // Default medium
+    let spacingClass = 'my-6';
     if (block.spacing === 'none') spacingClass = 'my-0';
     if (block.spacing === 'small') spacingClass = 'my-2';
-    if (block.spacing === 'large') spacingClass = 'my-12';
+    if (block.spacing === 'large') spacingClass = 'my-10';
+
+    const handleClick = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
+        if (isPreview) {
+            e.preventDefault();
+            return;
+        }
+        if (onNavigateHref && href.startsWith('/')) {
+            e.preventDefault();
+            onNavigateHref(href);
+        }
+    };
+
+    const cardWidthCls =
+        block.aspectRatio === 'intrinsic'
+            ? forceMobile
+                ? 'w-[80%]'
+                : 'w-[82vw] md:w-full max-w-4xl'
+            : forceMobile
+              ? 'w-40'
+              : 'w-44 md:w-60';
 
     return (
-        <div className={`w-full ${spacingClass}`}>
+        <section className={`w-full ${spacingClass}`}>
             {block.title && (
-                <h3 className="text-xl md:text-2xl font-bold mb-4 px-2">{block.title}</h3>
+                <h3 className="mb-3.5 px-2 text-lg font-bold tracking-tight sm:px-4 sm:text-2xl">
+                    {block.title}
+                </h3>
             )}
-            
+
             <div className="relative">
-                {/* Horizontal scrollable container */}
-                <div 
-                    className="flex overflow-x-auto gap-2 md:gap-3 px-2 pb-4 snap-x snap-mandatory scrollbar-hide"
-                    style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+                <div
+                    className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-2 pb-2 sm:px-4 md:gap-3.5"
+                    style={{ scrollbarWidth: 'none' }}
                 >
                     {block.items.map((item, idx) => {
                         const content = (
                             <>
-                                <div className={`relative w-full ${aspectClass} overflow-hidden rounded-none mb-2 shadow-none`}>
+                                <div
+                                    className={`relative mb-2 w-full overflow-hidden rounded-xl bg-gray-100 dark:bg-zinc-900 ${aspectClass}`}
+                                >
                                     {item.imageUrl ? (
-                                        isPreview || block.aspectRatio === 'intrinsic' ? (
-                                            /* eslint-disable-next-line @next/next/no-img-element */
-                                            <img src={item.imageUrl} alt={item.title || `Category ${idx}`} className={`object-cover w-full transition-transform duration-500 group-hover:scale-105 ${block.aspectRatio === 'intrinsic' ? 'h-auto block' : 'h-full absolute inset-0'}`} />
-                                        ) : (
-                                            <Image
-                                                src={item.imageUrl}
-                                                alt={item.title || `Category ${idx}`}
-                                                fill
-                                                className="object-cover transition-transform duration-500 group-hover:scale-105"
-                                            />
-                                        )
+                                        /* eslint-disable-next-line @next/next/no-img-element */
+                                        <img
+                                            src={item.imageUrl}
+                                            alt={item.title || `Categoría ${idx + 1}`}
+                                            loading="lazy"
+                                            className={`w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+                                                aspectClass ? 'h-full' : 'block h-auto'
+                                            }`}
+                                        />
                                     ) : (
-                                        <div className="absolute inset-0 flex items-center justify-center bg-gray-200 text-gray-500 text-xs text-center p-2">Sin Imagen</div>
+                                        <div className="flex h-full min-h-[140px] items-center justify-center p-2 text-center text-xs text-gray-400">
+                                            Sin Imagen
+                                        </div>
                                     )}
                                 </div>
                                 {item.title && (
-                                    <h4 className="font-semibold text-lg text-center group-hover:text-blue-600 transition-colors">
+                                    <h4 className="truncate text-center text-xs font-semibold group-hover:underline sm:text-sm">
                                         {item.title}
                                     </h4>
                                 )}
                             </>
                         );
 
-                        const wrapperCls = `flex-none snap-start group block ${block.aspectRatio === 'intrinsic' ? 'w-[85vw] md:w-full max-w-5xl' : 'w-48 md:w-64'}`;
-
+                        const wrapperCls = `group block flex-none snap-start ${cardWidthCls}`;
                         const safeHref = !isPreview ? sanitizeSafeHref(item.linkHref) : null;
+
                         if (safeHref) {
                             return (
-                                <a key={idx} href={safeHref} className={wrapperCls}>
+                                <a
+                                    key={idx}
+                                    href={safeHref}
+                                    onClick={(e) => handleClick(e, safeHref)}
+                                    className={wrapperCls}
+                                >
                                     {content}
                                 </a>
                             );
-                        } else {
-                            return (
-                                <div key={idx} className={wrapperCls}>
-                                    {content}
-                                </div>
-                            );
                         }
+                        return (
+                            <div key={idx} className={wrapperCls}>
+                                {content}
+                            </div>
+                        );
                     })}
                 </div>
             </div>
-            
-            {/* Minimal CSS snippet to hide scrollbar for webkit (Chrome/Safari) */}
-            <style jsx>{`
-                .scrollbar-hide::-webkit-scrollbar {
-                    display: none;
-                }
-            `}</style>
-        </div>
+        </section>
     );
 }

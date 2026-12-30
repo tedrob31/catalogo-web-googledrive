@@ -619,7 +619,35 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
             <main className="flex-1 max-w-7xl w-full mx-auto p-4 space-y-6 animate-in fade-in duration-300">
                 {/* --- STOREFRONT BUILDER INJECTION --- */}
                 {!isSearching && activePath.length === 1 && storefront?.enabled && storefront.blocks.length > 0 ? (
-                    <StorefrontView storefront={storefront} appConfig={config} />
+                    <StorefrontView
+                        storefront={storefront}
+                        appConfig={config}
+                        onNavigateHref={(href) => {
+                            if (!rootAlbum) return;
+                            const segments = href.split('?')[0].split('#')[0].split('/').filter(Boolean);
+                            if (segments.length === 0) {
+                                setActivePath([rootAlbum]);
+                                window.history.pushState({ path: [rootAlbum.id] }, '', '/');
+                                return;
+                            }
+                            const found = findAlbumBySlugPath(rootAlbum, segments);
+                            if (found && found.length > 0) {
+                                setSearchQuery('');
+                                lightboxHistoryPushedRef.current = false;
+                                setLightboxPhotoIndex(-1);
+                                setActivePath(found);
+                                window.history.pushState(
+                                    { path: found.map((a) => a.id) },
+                                    '',
+                                    constructUrl(found)
+                                );
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                triggerBackgroundRefresh();
+                            } else {
+                                window.location.assign(href);
+                            }
+                        }}
+                    />
                 ) : (
                     <>
                         {/* Albums Grid */}
