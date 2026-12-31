@@ -55,14 +55,14 @@ export default function HeroSplit({
           }`;
 
     const mediaColCls = forceMobile
-        ? 'relative aspect-[4/3] w-full overflow-hidden bg-gray-100 dark:bg-zinc-800'
-        : `relative aspect-[4/3] md:aspect-auto md:min-h-[340px] w-full overflow-hidden bg-gray-100 dark:bg-zinc-800 md:col-span-6 ${
+        ? 'relative aspect-square w-full overflow-hidden bg-gray-100 dark:bg-zinc-800'
+        : `relative aspect-square md:aspect-auto md:min-h-[340px] w-full overflow-hidden bg-gray-100 dark:bg-zinc-800 md:col-span-6 ${
               block.splitReverse ? 'md:order-1' : 'md:order-2'
           }`;
 
     return (
         <section className={`w-full px-2 sm:px-4 ${spacingClass}`}>
-            <div className={`overflow-hidden rounded-2xl border border-black/10 bg-black/[0.03] dark:border-white/10 dark:bg-white/[0.04] ${gridCls}`}>
+            <div className={`overflow-hidden rounded-none border border-black/10 bg-black/[0.03] dark:border-white/10 dark:bg-white/[0.04] ${gridCls}`}>
                 {/* Lado texto editorial */}
                 <div className={textColCls}>
                     <h2 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">

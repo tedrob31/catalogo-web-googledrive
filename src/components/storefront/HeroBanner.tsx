@@ -52,7 +52,7 @@ export default function HeroBanner({
 
     const content = (
         <div
-            className={`group relative w-full overflow-hidden rounded-xl bg-gray-100 dark:bg-zinc-900 ${aspectClass} ${spacingClass}`}
+            className={`group relative w-full overflow-hidden rounded-none bg-gray-100 dark:bg-zinc-900 ${aspectClass} ${spacingClass}`}
         >
             {forceMobile ? (
                 /* eslint-disable-next-line @next/next/no-img-element */

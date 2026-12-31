@@ -15,7 +15,6 @@ import {
     FiArrowDown,
     FiTrash2,
     FiPlus,
-    FiEye,
     FiMonitor,
     FiSmartphone,
     FiBookmark,
@@ -69,7 +68,7 @@ const BLOCK_LABELS: Record<BlockType, string> = {
     classic_grid: 'Grilla (4 → 2×2)',
     category_carousel: 'Carrusel',
     hero_banner: 'Banner panorámico',
-    promo_grid: 'Bento 1+2',
+    promo_grid: 'Bento 1+4 (1:1)',
     rich_text: 'Texto libre',
 };
 
@@ -77,10 +76,10 @@ const BLOCK_HINTS: Record<BlockType, string> = {
     category_pills: 'Pestañas horizontales arriba (estilo Falabella)',
     hero_split: 'Texto HTML + 1 sola foto (ideal PC y móvil)',
     retail_mosaic: '1 medio banner + 2 laterales (misma foto PC/móvil)',
-    classic_grid: '4 en fila en PC, 2×2 en celular',
-    category_carousel: 'Tarjetas deslizables en horizontal',
+    classic_grid: '4 cuadradas en fila en PC, 2×2 en celular',
+    category_carousel: 'Tarjetas cuadradas deslizables en horizontal',
     hero_banner: 'Banner ancho con imagen móvil opcional',
-    promo_grid: '1 grande a la izquierda + 2 apiladas',
+    promo_grid: '1 cuadrada grande + 4 cuadradas 2×2 (cero recortes)',
     rich_text: 'Título o aviso tipográfico',
 };
 
@@ -146,8 +145,8 @@ export default function StorefrontBuilder({
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+    const [leftTab, setLeftTab] = useState<'blocks' | 'templates'>('blocks');
     const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
-    const [showPreview, setShowPreview] = useState(true);
     const [newTemplateName, setNewTemplateName] = useState('');
     const [coverPickerTarget, setCoverPickerTarget] = useState<{
         blockId: string;
@@ -368,8 +367,9 @@ export default function StorefrontBuilder({
             newBlock = {
                 id,
                 type,
-                title: 'Destacados',
-                spacing: 'medium',
+                title: '',
+                hideItemTitles: true,
+                spacing: 'small',
                 items: [0, 1, 2].map((i) => ({
                     title: albumLinkOptions[i]?.name || `Colección ${i + 1}`,
                     linkHref: albumLinkOptions[i]?.href || '/',
@@ -380,11 +380,12 @@ export default function StorefrontBuilder({
             newBlock = {
                 id,
                 type,
-                title: 'Categorías',
-                aspectRatio: 'portrait',
+                title: '',
+                aspectRatio: 'square',
+                hideItemTitles: true,
                 gridColumnsDesktop: 4,
                 gridColumnsMobile: 2,
-                spacing: 'medium',
+                spacing: 'small',
                 items: albumLinkOptions.slice(0, 4).map((a) => ({
                     title: a.name,
                     linkHref: a.href,
@@ -392,13 +393,14 @@ export default function StorefrontBuilder({
                 })),
             };
         } else if (type === 'category_carousel' || type === 'promo_grid') {
-            const count = type === 'promo_grid' ? 3 : 4;
+            const count = type === 'promo_grid' ? 5 : 4;
             newBlock = {
                 id,
                 type,
-                title: type === 'promo_grid' ? 'Colecciones' : 'Explora más',
-                aspectRatio: 'portrait',
-                spacing: 'medium',
+                title: '',
+                aspectRatio: 'square',
+                hideItemTitles: true,
+                spacing: 'small',
                 items: Array.from({ length: count }).map((_, i) => ({
                     title: albumLinkOptions[i]?.name || `Elemento ${i + 1}`,
                     linkHref: albumLinkOptions[i]?.href || '/',
@@ -535,235 +537,264 @@ export default function StorefrontBuilder({
                 </div>
             </div>
 
-            {/* Sección 1: Plantillas (Inicio rápido + Mis plantillas guardadas) */}
-            <section className="rounded-2xl border border-shell-line bg-shell-surface p-4 sm:p-5">
-                <div className="flex flex-col justify-between gap-3 border-b border-shell-line pb-3.5 lg:flex-row lg:items-center">
-                    <div>
-                        <h2 className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-shell-muted">
-                            <FiBookmark className="h-3.5 w-3.5" />
-                            <span>Plantillas y borradores</span>
-                        </h2>
-                        <p className="mt-0.5 text-[12px] text-shell-ink-soft">
-                            Empieza con una plantilla lista usando tus álbumes o guarda tus diseños para alternar entre campañas.
-                        </p>
-                    </div>
-
-                    {/* Plantillas rápidas en 1 clic */}
-                    <div className="flex flex-wrap items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => handleApplyStarter('retail')}
-                            className={btnCls}
-                            title="Genera barra de categorías, banner editorial, mosaico 2+1+1 y grilla 4→2×2"
-                        >
-                            <FiLayers className="h-3.5 w-3.5" />
-                            <span>Plantilla Retail</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleApplyStarter('boutique')}
-                            className={btnCls}
-                            title="Genera portada editorial con carrusel vertical y grilla de categorías"
-                        >
-                            <FiLayers className="h-3.5 w-3.5" />
-                            <span>Plantilla Boutique</span>
-                        </button>
-                    </div>
-                </div>
-
-                {/* Guardar diseño actual como plantilla */}
-                <div className="mt-3.5 flex flex-col gap-2 sm:flex-row">
-                    <input
-                        type="text"
-                        value={newTemplateName}
-                        onChange={(e) => setNewTemplateName(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleSaveAsTemplate()}
-                        placeholder="Nombre para guardar esta portada (ej. Verano 2026, Liquidación)..."
-                        className={`${fieldCls} flex-1`}
-                    />
-                    <button
-                        type="button"
-                        onClick={handleSaveAsTemplate}
-                        disabled={saving || !newTemplateName.trim()}
-                        className={btnCls}
-                    >
-                        <FiCopy className="h-3.5 w-3.5" />
-                        <span>Guardar como plantilla</span>
-                    </button>
-                </div>
-
-                {/* Lista de plantillas guardadas del usuario */}
-                {savedTemplates.length > 0 && (
-                    <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                        {savedTemplates.map((tpl) => {
-                            const isActive = config.activeTemplateId === tpl.id;
-                            return (
-                                <div
-                                    key={tpl.id}
-                                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${
-                                        isActive
-                                            ? 'border-shell-accent bg-shell-raised'
-                                            : 'border-shell-line bg-shell-raised/50'
-                                    }`}
-                                >
-                                    <div className="min-w-0">
-                                        <div className="truncate text-[12.5px] font-semibold text-shell-ink">
-                                            {tpl.name}
-                                        </div>
-                                        <div className="font-mono text-[10px] text-shell-muted">
-                                            {tpl.blocks.length}{' '}
-                                            {tpl.blocks.length === 1 ? 'bloque' : 'bloques'}
-                                        </div>
-                                    </div>
-                                    <div className="flex shrink-0 items-center gap-1">
-                                        <button
-                                            type="button"
-                                            onClick={() => handleLoadTemplate(tpl)}
-                                            className="cursor-pointer rounded-md border border-shell-line-strong bg-shell-surface px-2 py-1 font-mono text-[10.5px] font-semibold text-shell-ink hover:border-shell-accent"
-                                        >
-                                            Cargar
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleOverwriteTemplate(tpl)}
-                                            title="Actualizar esta plantilla con los bloques actuales"
-                                            className="cursor-pointer rounded-md border border-shell-line bg-shell-surface px-2 py-1 font-mono text-[10.5px] text-shell-ink-soft hover:text-shell-ink"
-                                        >
-                                            Guardar
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleDeleteTemplate(tpl)}
-                                            aria-label={`Eliminar plantilla ${tpl.name}`}
-                                            className={btnDangerCls}
-                                        >
-                                            <FiTrash2 className="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-            </section>
-
-            {/* Sección 2: Constructor + Editor de Bloque */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {/* Columna Izquierda: Lista de bloques + Agregar bloque */}
-                <section className="space-y-4 lg:col-span-5">
-                    <div className="rounded-2xl border border-shell-line bg-shell-surface p-4">
-                        <div className="mb-3 flex items-center justify-between">
-                            <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-shell-muted">
-                                Bloques ({config.blocks.length})
-                            </h2>
+            {/* Espacio de trabajo en 2 columnas: Editor (izquierda) + Vista Previa Fija (derecha) */}
+            <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+                {/* Columna Izquierda: Pestañas Bloques / Plantillas + Editor */}
+                <div className="space-y-4 xl:col-span-5">
+                    {/* Selector compacto Bloques | Plantillas */}
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-shell-line bg-shell-surface p-1.5">
+                        <div className="grid flex-1 grid-cols-2 gap-1">
                             <button
                                 type="button"
-                                onClick={() => setShowPreview((v) => !v)}
-                                className={btnCls}
+                                onClick={() => setLeftTab('blocks')}
+                                className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition ${
+                                    leftTab === 'blocks'
+                                        ? 'bg-shell-accent text-shell-accent-ink'
+                                        : 'text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
+                                }`}
                             >
-                                <FiEye className="h-3.5 w-3.5" />
-                                <span>{showPreview ? 'Ocultar previa' : 'Ver previa'}</span>
+                                <FiLayers className="h-3.5 w-3.5" />
+                                <span>Bloques ({config.blocks.length})</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setLeftTab('templates')}
+                                className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition ${
+                                    leftTab === 'templates'
+                                        ? 'bg-shell-accent text-shell-accent-ink'
+                                        : 'text-shell-ink-soft hover:bg-shell-raised hover:text-shell-ink'
+                                }`}
+                            >
+                                <FiBookmark className="h-3.5 w-3.5" />
+                                <span>Plantillas ({savedTemplates.length})</span>
                             </button>
                         </div>
-
-                        {config.blocks.length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-shell-line bg-shell-raised/40 px-4 py-6 text-center text-[12px] text-shell-muted">
-                                Aún no tienes bloques. Elige una <strong>Plantilla Retail / Boutique</strong> arriba o agrega un bloque abajo.
-                            </div>
-                        ) : (
-                            <div className="space-y-1.5">
-                                {config.blocks.map((block, idx) => {
-                                    const isSelected = block.id === selectedBlockId;
-                                    return (
-                                        <div
-                                            key={block.id}
-                                            onClick={() => setSelectedBlockId(block.id)}
-                                            className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition ${
-                                                isSelected
-                                                    ? 'border-shell-accent bg-shell-raised'
-                                                    : 'border-shell-line bg-shell-raised/40 hover:border-shell-line-strong'
-                                            }`}
-                                        >
-                                            <div className="min-w-0">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-mono text-[10px] font-bold text-shell-muted">
-                                                        {String(idx + 1).padStart(2, '0')}
-                                                    </span>
-                                                    <span className="truncate text-[12.5px] font-semibold text-shell-ink">
-                                                        {BLOCK_LABELS[block.type]}
-                                                    </span>
-                                                </div>
-                                                {block.title && (
-                                                    <p className="mt-0.5 truncate pl-5 text-[11px] text-shell-muted">
-                                                        {block.title}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            <div
-                                                className="flex shrink-0 items-center gap-0.5"
-                                                onClick={(e) => e.stopPropagation()}
-                                            >
-                                                <button
-                                                    type="button"
-                                                    disabled={idx === 0}
-                                                    onClick={() => moveBlock(idx, 'up')}
-                                                    aria-label="Subir bloque"
-                                                    className="cursor-pointer rounded p-1 text-shell-muted hover:text-shell-ink disabled:opacity-30"
-                                                >
-                                                    <FiArrowUp className="h-3.5 w-3.5" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={idx === config.blocks.length - 1}
-                                                    onClick={() => moveBlock(idx, 'down')}
-                                                    aria-label="Bajar bloque"
-                                                    className="cursor-pointer rounded p-1 text-shell-muted hover:text-shell-ink disabled:opacity-30"
-                                                >
-                                                    <FiArrowDown className="h-3.5 w-3.5" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleRemoveBlock(block.id)}
-                                                    aria-label="Eliminar bloque"
-                                                    className={btnDangerCls}
-                                                >
-                                                    <FiTrash2 className="h-3.5 w-3.5" />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-
-                        {/* Paleta para agregar nuevos bloques */}
-                        <div className="mt-4 border-t border-shell-line pt-3.5">
-                            <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-shell-muted">
-                                Agregar bloque
-                            </p>
-                            <div className="grid grid-cols-2 gap-1.5">
-                                {BLOCK_TYPES.map((type) => (
-                                    <button
-                                        key={type}
-                                        type="button"
-                                        onClick={() => handleAddBlock(type)}
-                                        title={BLOCK_HINTS[type]}
-                                        className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-shell-line bg-shell-raised px-2.5 py-2 text-left text-[11.5px] font-medium text-shell-ink transition hover:border-shell-accent"
-                                    >
-                                        <FiPlus className="h-3 w-3 shrink-0 text-shell-muted" />
-                                        <span className="truncate">{BLOCK_LABELS[type]}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
                     </div>
-                </section>
 
-                {/* Columna Derecha: Editor del bloque seleccionado */}
-                <section className="lg:col-span-7">
-                    {selectedBlock ? (
-                        <div className="rounded-2xl border border-shell-line bg-shell-surface p-4 sm:p-5 space-y-4">
+                    {leftTab === 'templates' ? (
+                        <section className="space-y-4 rounded-2xl border border-shell-line bg-shell-surface p-4">
+                            <div>
+                                <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-shell-muted">
+                                    Plantillas listas
+                                </h2>
+                                <p className="mt-1 text-[12px] text-shell-ink-soft">
+                                    Carga una estructura limpia en 1 clic usando tus álbumes actuales.
+                                </p>
+                                <div className="mt-3 grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            handleApplyStarter('retail');
+                                            setLeftTab('blocks');
+                                        }}
+                                        className={btnCls}
+                                        title="Barra de categorías + grilla 4→2×2 + Bento 1+4 cuadrado"
+                                    >
+                                        <FiLayers className="h-3.5 w-3.5" />
+                                        <span>Retail (1:1)</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            handleApplyStarter('boutique');
+                                            setLeftTab('blocks');
+                                        }}
+                                        className={btnCls}
+                                        title="Portada editorial + carrusel cuadrado + grilla"
+                                    >
+                                        <FiLayers className="h-3.5 w-3.5" />
+                                        <span>Boutique</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="border-t border-shell-line pt-3.5">
+                                <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-shell-muted">
+                                    Guardar diseño actual
+                                </h2>
+                                <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                                    <input
+                                        type="text"
+                                        value={newTemplateName}
+                                        onChange={(e) => setNewTemplateName(e.target.value)}
+                                        onKeyDown={(e) => e.key === 'Enter' && handleSaveAsTemplate()}
+                                        placeholder="Ej. Verano 2026, Campaña Escolar..."
+                                        className={`${fieldCls} flex-1`}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={handleSaveAsTemplate}
+                                        disabled={saving || !newTemplateName.trim()}
+                                        className={btnCls}
+                                    >
+                                        <FiCopy className="h-3.5 w-3.5" />
+                                        <span>Guardar</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {savedTemplates.length > 0 && (
+                                <div className="space-y-2 border-t border-shell-line pt-3.5">
+                                    <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-shell-muted">
+                                        Mis plantillas guardadas
+                                    </h2>
+                                    <div className="space-y-1.5">
+                                        {savedTemplates.map((tpl) => {
+                                            const isActive = config.activeTemplateId === tpl.id;
+                                            return (
+                                                <div
+                                                    key={tpl.id}
+                                                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                                                        isActive
+                                                            ? 'border-shell-accent bg-shell-raised'
+                                                            : 'border-shell-line bg-shell-raised/50'
+                                                    }`}
+                                                >
+                                                    <div className="min-w-0">
+                                                        <div className="truncate text-[12.5px] font-semibold text-shell-ink">
+                                                            {tpl.name}
+                                                        </div>
+                                                        <div className="font-mono text-[10px] text-shell-muted">
+                                                            {tpl.blocks.length}{' '}
+                                                            {tpl.blocks.length === 1 ? 'bloque' : 'bloques'}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex shrink-0 items-center gap-1">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                handleLoadTemplate(tpl);
+                                                                setLeftTab('blocks');
+                                                            }}
+                                                            className="cursor-pointer rounded-md border border-shell-line-strong bg-shell-surface px-2 py-1 font-mono text-[10.5px] font-semibold text-shell-ink hover:border-shell-accent"
+                                                        >
+                                                            Cargar
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOverwriteTemplate(tpl)}
+                                                            title="Actualizar esta plantilla con los bloques actuales"
+                                                            className="cursor-pointer rounded-md border border-shell-line bg-shell-surface px-2 py-1 font-mono text-[10.5px] text-shell-ink-soft hover:text-shell-ink"
+                                                        >
+                                                            Guardar
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDeleteTemplate(tpl)}
+                                                            aria-label={`Eliminar plantilla ${tpl.name}`}
+                                                            className={btnDangerCls}
+                                                        >
+                                                            <FiTrash2 className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                        </section>
+                    ) : (
+                        <>
+                            {/* Lista de bloques + paleta rápida */}
+                            <section className="rounded-2xl border border-shell-line bg-shell-surface p-3.5">
+                                {config.blocks.length === 0 ? (
+                                    <div className="rounded-xl border border-dashed border-shell-line bg-shell-raised/40 px-4 py-5 text-center text-[12px] text-shell-muted">
+                                        Aún no tienes bloques. Carga una plantilla o agrega un bloque abajo.
+                                    </div>
+                                ) : (
+                                    <div className="max-h-[220px] space-y-1.5 overflow-y-auto pr-1">
+                                        {config.blocks.map((block, idx) => {
+                                            const isSelected = block.id === selectedBlockId;
+                                            return (
+                                                <div
+                                                    key={block.id}
+                                                    onClick={() => setSelectedBlockId(block.id)}
+                                                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 transition ${
+                                                        isSelected
+                                                            ? 'border-shell-accent bg-shell-raised'
+                                                            : 'border-shell-line bg-shell-raised/40 hover:border-shell-line-strong'
+                                                    }`}
+                                                >
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="font-mono text-[10px] font-bold text-shell-muted">
+                                                                {String(idx + 1).padStart(2, '0')}
+                                                            </span>
+                                                            <span className="truncate text-[12.5px] font-semibold text-shell-ink">
+                                                                {BLOCK_LABELS[block.type]}
+                                                            </span>
+                                                        </div>
+                                                        {block.title && (
+                                                            <p className="mt-0.5 truncate pl-5 text-[11px] text-shell-muted">
+                                                                {block.title}
+                                                            </p>
+                                                        )}
+                                                    </div>
+
+                                                    <div
+                                                        className="flex shrink-0 items-center gap-0.5"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            disabled={idx === 0}
+                                                            onClick={() => moveBlock(idx, 'up')}
+                                                            aria-label="Subir bloque"
+                                                            className="cursor-pointer rounded p-1 text-shell-muted hover:text-shell-ink disabled:opacity-30"
+                                                        >
+                                                            <FiArrowUp className="h-3.5 w-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            disabled={idx === config.blocks.length - 1}
+                                                            onClick={() => moveBlock(idx, 'down')}
+                                                            aria-label="Bajar bloque"
+                                                            className="cursor-pointer rounded p-1 text-shell-muted hover:text-shell-ink disabled:opacity-30"
+                                                        >
+                                                            <FiArrowDown className="h-3.5 w-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRemoveBlock(block.id)}
+                                                            aria-label="Eliminar bloque"
+                                                            className={btnDangerCls}
+                                                        >
+                                                            <FiTrash2 className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                {/* Paleta para agregar nuevos bloques */}
+                                <div className="mt-3 border-t border-shell-line pt-3">
+                                    <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-shell-muted">
+                                        Agregar bloque
+                                    </p>
+                                    <div className="grid grid-cols-2 gap-1.5">
+                                        {BLOCK_TYPES.map((type) => (
+                                            <button
+                                                key={type}
+                                                type="button"
+                                                onClick={() => handleAddBlock(type)}
+                                                title={BLOCK_HINTS[type]}
+                                                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-shell-line bg-shell-raised px-2.5 py-1.5 text-left text-[11.5px] font-medium text-shell-ink transition hover:border-shell-accent"
+                                            >
+                                                <FiPlus className="h-3 w-3 shrink-0 text-shell-muted" />
+                                                <span className="truncate">{BLOCK_LABELS[type]}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </section>
+
+                            {/* Editor del bloque seleccionado */}
+                            <section>
+                                {selectedBlock ? (
+                                    <div className="space-y-4 rounded-2xl border border-shell-line bg-shell-surface p-4">
                             <div className="flex items-center justify-between border-b border-shell-line pb-3">
                                 <div>
                                     <h3 className="text-[14px] font-bold text-shell-ink">
@@ -1090,7 +1121,7 @@ export default function StorefrontBuilder({
                                             Formato tarjeta
                                         </label>
                                         <select
-                                            value={selectedBlock.aspectRatio || 'portrait'}
+                                            value={selectedBlock.aspectRatio || 'square'}
                                             onChange={(e) =>
                                                 updateBlock(selectedBlockIndex, {
                                                     aspectRatio: e.target.value as AspectRatio,
@@ -1098,12 +1129,53 @@ export default function StorefrontBuilder({
                                             }
                                             className={fieldCls}
                                         >
-                                            <option value="portrait">Vertical (4:5)</option>
                                             <option value="square">Cuadrada (1:1)</option>
+                                            <option value="portrait">Vertical (4:5)</option>
                                             <option value="auto">Original</option>
                                         </select>
                                     </div>
                                 </div>
+                            )}
+
+                            {/* Formato tarjeta para Carrusel */}
+                            {selectedBlock.type === 'category_carousel' && (
+                                <div>
+                                    <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
+                                        Formato tarjeta
+                                    </label>
+                                    <select
+                                        value={selectedBlock.aspectRatio || 'square'}
+                                        onChange={(e) =>
+                                            updateBlock(selectedBlockIndex, {
+                                                aspectRatio: e.target.value as AspectRatio,
+                                            })
+                                        }
+                                        className={fieldCls}
+                                    >
+                                        <option value="square">Cuadrada (1:1)</option>
+                                        <option value="portrait">Vertical (4:5)</option>
+                                        <option value="intrinsic">Natural</option>
+                                    </select>
+                                </div>
+                            )}
+
+                            {/* Opción de mostrar/ocultar subtítulos sobre o debajo de las fotos */}
+                            {(selectedBlock.type === 'classic_grid' ||
+                                selectedBlock.type === 'promo_grid' ||
+                                selectedBlock.type === 'retail_mosaic' ||
+                                selectedBlock.type === 'category_carousel') && (
+                                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-shell-line bg-shell-raised/60 px-3 py-2 text-[12px] text-shell-ink">
+                                    <span>Mostrar títulos en las fotos</span>
+                                    <input
+                                        type="checkbox"
+                                        checked={!selectedBlock.hideItemTitles}
+                                        onChange={(e) =>
+                                            updateBlock(selectedBlockIndex, {
+                                                hideItemTitles: !e.target.checked,
+                                            })
+                                        }
+                                    />
+                                </label>
                             )}
 
                             {/* Campos específicos: RICH TEXT */}
@@ -1190,10 +1262,11 @@ export default function StorefrontBuilder({
                                                     type="button"
                                                     onClick={() => {
                                                         const limit =
-                                                            selectedBlock.type === 'retail_mosaic' ||
                                                             selectedBlock.type === 'promo_grid'
-                                                                ? 3
-                                                                : 8;
+                                                                ? 5
+                                                                : selectedBlock.type === 'retail_mosaic'
+                                                                  ? 3
+                                                                  : 8;
                                                         updateBlock(selectedBlockIndex, {
                                                             items: albumLinkOptions.slice(0, limit).map((a) => ({
                                                                 title: a.name,
@@ -1326,25 +1399,26 @@ export default function StorefrontBuilder({
                                     </div>
                                 </div>
                             )}
-                        </div>
-                    ) : (
-                        <div className="flex h-full min-h-[240px] items-center justify-center rounded-2xl border border-dashed border-shell-line bg-shell-surface/50 p-6 text-center text-[12.5px] text-shell-muted">
-                            Selecciona un bloque de la izquierda para editarlo, o carga una plantilla lista arriba.
-                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="flex min-h-[160px] items-center justify-center rounded-2xl border border-dashed border-shell-line bg-shell-surface/50 p-6 text-center text-[12px] text-shell-muted">
+                                        Selecciona un bloque arriba para editarlo, o carga una plantilla en la pestaña Plantillas.
+                                    </div>
+                                )}
+                            </section>
+                        </>
                     )}
-                </section>
-            </div>
+                </div>
 
-            {/* Sección 3: Vista Previa Real en Vivo (Escritorio / Celular) */}
-            {showPreview && (
-                <section className="rounded-2xl border border-shell-line bg-shell-surface p-4 sm:p-5">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-shell-line pb-3">
+                {/* Columna Derecha Fija: Vista Previa Real en Vivo (Escritorio / Celular) */}
+                <section className="rounded-2xl border border-shell-line bg-shell-surface p-4 xl:sticky xl:top-20 xl:col-span-7">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-shell-line pb-3">
                         <div>
                             <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-shell-muted">
                                 Vista previa en vivo
                             </h2>
-                            <p className="mt-0.5 text-[11.5px] text-shell-ink-soft">
-                                Alterna entre Escritorio y Celular para comprobar cómo se acomodan tus fotos automáticamente.
+                            <p className="mt-0.5 text-[11px] text-shell-ink-soft">
+                                Los cambios se reflejan al instante.
                             </p>
                         </div>
 
@@ -1352,7 +1426,7 @@ export default function StorefrontBuilder({
                             <button
                                 type="button"
                                 onClick={() => setPreviewDevice('desktop')}
-                                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition ${
+                                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
                                     previewDevice === 'desktop'
                                         ? 'bg-shell-accent text-shell-accent-ink'
                                         : 'text-shell-ink-soft hover:text-shell-ink'
@@ -1364,7 +1438,7 @@ export default function StorefrontBuilder({
                             <button
                                 type="button"
                                 onClick={() => setPreviewDevice('mobile')}
-                                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition ${
+                                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
                                     previewDevice === 'mobile'
                                         ? 'bg-shell-accent text-shell-accent-ink'
                                         : 'text-shell-ink-soft hover:text-shell-ink'
@@ -1376,9 +1450,9 @@ export default function StorefrontBuilder({
                         </div>
                     </div>
 
-                    <div className="flex justify-center overflow-x-auto rounded-xl border border-shell-line bg-shell-bg p-3 sm:p-5">
+                    <div className="flex max-h-[calc(100dvh-13rem)] justify-center overflow-y-auto rounded-xl border border-shell-line bg-shell-bg p-2.5 sm:p-4">
                         <div
-                            className={`w-full overflow-hidden rounded-2xl border border-shell-line-strong shadow-xl transition-all duration-300 ${
+                            className={`h-fit w-full overflow-hidden rounded-xl border border-shell-line-strong shadow-lg transition-all duration-300 ${
                                 previewDevice === 'mobile' ? 'max-w-[390px]' : 'max-w-full'
                             }`}
                             style={{
@@ -1387,7 +1461,7 @@ export default function StorefrontBuilder({
                             }}
                         >
                             {/* Barra simulada de la tienda */}
-                            <div className="flex items-center justify-between border-b border-shell-line px-4 py-2.5 text-xs font-semibold opacity-80">
+                            <div className="flex items-center justify-between border-b border-shell-line px-4 py-2 text-xs font-semibold opacity-80">
                                 <span className="truncate">{brandPreview?.siteTitle || 'Tu Catálogo'}</span>
                                 <span className="font-mono text-[10px] uppercase opacity-60">
                                     {previewDevice === 'mobile' ? '390px' : 'Escritorio'}
@@ -1399,7 +1473,7 @@ export default function StorefrontBuilder({
                                     Agrega bloques o elige una plantilla para ver tu portada aquí.
                                 </div>
                             ) : (
-                                <div className="p-2 sm:p-3">
+                                <div className="p-2">
                                     <StorefrontView
                                         storefront={{ ...config, enabled: true }}
                                         appConfig={previewAppConfig}
@@ -1411,7 +1485,7 @@ export default function StorefrontBuilder({
                         </div>
                     </div>
                 </section>
-            )}
+            </div>
 
             {/* Modal Selector de Portada */}
             {coverPickerTarget && (

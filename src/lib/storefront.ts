@@ -48,6 +48,7 @@ export interface StorefrontBlock {
     spacing?: 'none' | 'small' | 'medium' | 'large';
     gridColumnsDesktop?: number;
     gridColumnsMobile?: number;
+    hideItemTitles?: boolean; // Oculta títulos/subtítulos sobre o debajo de las fotos (ideal cuando la foto ya trae texto)
 }
 
 export interface StorefrontTemplate {
@@ -126,8 +127,9 @@ export function buildStarterTemplateBlocks(
         blocks.push({
             id: `blk_${now}_carousel`,
             type: 'category_carousel',
-            title: 'Destacados',
-            aspectRatio: 'portrait',
+            title: '',
+            aspectRatio: 'square',
+            hideItemTitles: true,
             spacing: 'medium',
             items: usableAlbums.slice(0, 6).map((a, idx) => ({
                 title: a.name,
@@ -139,8 +141,9 @@ export function buildStarterTemplateBlocks(
             blocks.push({
                 id: `blk_${now}_grid`,
                 type: 'classic_grid',
-                title: 'Todas las categorías',
+                title: '',
                 aspectRatio: 'square',
+                hideItemTitles: true,
                 gridColumnsDesktop: 4,
                 gridColumnsMobile: 2,
                 spacing: 'medium',
@@ -154,7 +157,7 @@ export function buildStarterTemplateBlocks(
         return blocks;
     }
 
-    // Preset "retail" (estilo Falabella: barra de categorías + Hero Split + Mosaico 2+1+1 + 4 en fila / 2x2)
+    // Preset "retail" (estilo Falabella limpio: barra de categorías + grilla 4→2×2 cuadrada + Bento cuadrado)
     const blocks: StorefrontBlock[] = [];
     if (pillItems.length > 0) {
         blocks.push({
@@ -164,46 +167,57 @@ export function buildStarterTemplateBlocks(
             items: pillItems,
         });
     }
-    blocks.push({
-        id: `blk_${now}_split`,
-        type: 'hero_split',
-        title: usableAlbums[0]?.name || 'Lo nuevo de la temporada',
-        subtitle: 'Descubre nuestras categorías principales con entrega rápida.',
-        ctaLabel: 'Explorar ahora',
-        imageUrl: pickImage(0),
-        linkHref: usableAlbums[0] ? buildAlbumHref(usableAlbums[0]) : '/',
-        spacing: 'medium',
-    });
 
-    const mosaicSource = usableAlbums.length >= 4 ? usableAlbums.slice(1, 4) : usableAlbums.slice(0, 3);
-    if (mosaicSource.length >= 3) {
+    const firstRow = usableAlbums.slice(0, 4);
+    if (firstRow.length > 0) {
         blocks.push({
-            id: `blk_${now}_mosaic`,
-            type: 'retail_mosaic',
-            title: 'Destacados de la semana',
-            spacing: 'medium',
-            items: mosaicSource.map((a, idx) => ({
+            id: `blk_${now}_grid4`,
+            type: 'classic_grid',
+            title: '',
+            aspectRatio: 'square',
+            hideItemTitles: true,
+            gridColumnsDesktop: 4,
+            gridColumnsMobile: 2,
+            spacing: 'small',
+            items: firstRow.map((a, idx) => ({
                 title: a.name,
                 linkHref: buildAlbumHref(a),
-                imageUrl: a.coverUrl || pickImage(idx + 1),
+                imageUrl: a.coverUrl || pickImage(idx),
             })),
         });
     }
 
-    const gridSource = usableAlbums.length > 4 ? usableAlbums.slice(4, 12) : usableAlbums.slice(0, 8);
-    if (gridSource.length > 0) {
+    const bentoSource = usableAlbums.length >= 5 ? usableAlbums.slice(0, 5) : usableAlbums.slice(0, 3);
+    if (bentoSource.length >= 3) {
         blocks.push({
-            id: `blk_${now}_grid4`,
-            type: 'classic_grid',
-            title: 'Explora por categoría',
-            aspectRatio: 'portrait',
-            gridColumnsDesktop: 4,
-            gridColumnsMobile: 2,
-            spacing: 'medium',
-            items: gridSource.map((a, idx) => ({
+            id: `blk_${now}_bento`,
+            type: 'promo_grid',
+            title: '',
+            hideItemTitles: true,
+            spacing: 'small',
+            items: bentoSource.map((a, idx) => ({
                 title: a.name,
                 linkHref: buildAlbumHref(a),
                 imageUrl: a.coverUrl || pickImage(idx),
+            })),
+        });
+    }
+
+    const restSource = usableAlbums.length > 4 ? usableAlbums.slice(4, 12) : [];
+    if (restSource.length > 0) {
+        blocks.push({
+            id: `blk_${now}_grid_rest`,
+            type: 'classic_grid',
+            title: '',
+            aspectRatio: 'square',
+            hideItemTitles: true,
+            gridColumnsDesktop: 4,
+            gridColumnsMobile: 2,
+            spacing: 'small',
+            items: restSource.map((a, idx) => ({
+                title: a.name,
+                linkHref: buildAlbumHref(a),
+                imageUrl: a.coverUrl || pickImage(idx + 4),
             })),
         });
     }

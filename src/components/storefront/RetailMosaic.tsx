@@ -37,6 +37,7 @@ export default function RetailMosaic({
     if (block.spacing === 'large') spacingClass = 'my-10';
 
     const [featured, card1, card2] = block.items;
+    const showItemTitles = !block.hideItemTitles;
 
     const handleLinkClick = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
         if (isPreview) {
@@ -60,12 +61,12 @@ export default function RetailMosaic({
                 ? 'col-span-2 aspect-[4/3]'
                 : 'col-span-2 aspect-[4/3] md:aspect-auto md:h-full'
             : forceMobile
-              ? 'col-span-1 aspect-[4/5]'
-              : 'col-span-1 aspect-[4/5] md:aspect-[3/4]';
+              ? 'col-span-1 aspect-square'
+              : 'col-span-1 aspect-square md:aspect-[4/5]';
 
         const inner = (
             <div
-                className={`group relative overflow-hidden rounded-xl bg-gray-100 dark:bg-zinc-900 ${cardCls}`}
+                className={`group relative overflow-hidden rounded-none bg-gray-100 dark:bg-zinc-900 ${cardCls}`}
             >
                 {item.imageUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -81,7 +82,7 @@ export default function RetailMosaic({
                     </div>
                 )}
 
-                {item.title && (
+                {showItemTitles && item.title && (
                     <>
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
                         <div className="absolute inset-x-3 bottom-3 sm:inset-x-4 sm:bottom-4">
@@ -124,13 +125,13 @@ export default function RetailMosaic({
     };
 
     const gridCls = forceMobile
-        ? 'grid grid-cols-2 gap-2.5'
-        : 'grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3.5';
+        ? 'grid grid-cols-2 gap-2'
+        : 'grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3';
 
     return (
         <section className={`w-full px-2 sm:px-4 ${spacingClass}`}>
             {block.title && (
-                <h3 className="mb-3.5 text-lg font-bold tracking-tight sm:text-2xl">
+                <h3 className="mb-3 text-lg font-bold tracking-tight sm:text-2xl">
                     {block.title}
                 </h3>
             )}

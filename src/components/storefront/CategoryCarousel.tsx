@@ -20,10 +20,12 @@ export default function CategoryCarousel({
     if (!block.items || block.items.length === 0) return null;
 
     let aspectClass = 'aspect-square';
-    if (block.aspectRatio === 'portrait' || block.aspectRatio === 'auto' || !block.aspectRatio) {
+    if (block.aspectRatio === 'portrait') {
         aspectClass = 'aspect-[4/5]';
     }
     if (block.aspectRatio === 'intrinsic') aspectClass = '';
+
+    const showItemTitles = !block.hideItemTitles;
 
     let spacingClass = 'my-6';
     if (block.spacing === 'none') spacingClass = 'my-0';
@@ -60,14 +62,14 @@ export default function CategoryCarousel({
 
             <div className="relative">
                 <div
-                    className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-2 pb-2 sm:px-4 md:gap-3.5"
+                    className="flex snap-x snap-mandatory gap-2 overflow-x-auto px-2 pb-2 sm:px-4 md:gap-3"
                     style={{ scrollbarWidth: 'none' }}
                 >
                     {block.items.map((item, idx) => {
                         const content = (
                             <>
                                 <div
-                                    className={`relative mb-2 w-full overflow-hidden rounded-xl bg-gray-100 dark:bg-zinc-900 ${aspectClass}`}
+                                    className={`relative w-full overflow-hidden rounded-none bg-gray-100 dark:bg-zinc-900 ${aspectClass}`}
                                 >
                                     {item.imageUrl ? (
                                         /* eslint-disable-next-line @next/next/no-img-element */
@@ -85,8 +87,8 @@ export default function CategoryCarousel({
                                         </div>
                                     )}
                                 </div>
-                                {item.title && (
-                                    <h4 className="truncate text-center text-xs font-semibold group-hover:underline sm:text-sm">
+                                {showItemTitles && item.title && (
+                                    <h4 className="mt-2 truncate text-center text-xs font-semibold group-hover:underline sm:text-sm">
                                         {item.title}
                                     </h4>
                                 )}

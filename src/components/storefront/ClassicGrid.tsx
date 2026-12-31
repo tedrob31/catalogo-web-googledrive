@@ -58,20 +58,22 @@ export default function ClassicGrid({
         }
     };
 
+    const showItemTitles = !block.hideItemTitles;
+
     return (
         <section className={`w-full px-2 sm:px-4 ${spacingClass}`}>
             {block.title && (
-                <h3 className="mb-3.5 text-lg font-bold tracking-tight sm:text-2xl">
+                <h3 className="mb-3 text-lg font-bold tracking-tight sm:text-2xl">
                     {block.title}
                 </h3>
             )}
 
-            <div className={`grid gap-2.5 md:gap-3.5 ${finalGridColsCls}`}>
+            <div className={`grid gap-2 md:gap-3 ${finalGridColsCls}`}>
                 {block.items.map((item, idx) => {
                     const content = (
                         <>
                             <div
-                                className={`relative w-full overflow-hidden rounded-xl bg-gray-100 dark:bg-zinc-900 ${aspectClass}`}
+                                className={`relative w-full overflow-hidden rounded-none bg-gray-100 dark:bg-zinc-900 ${aspectClass}`}
                             >
                                 {item.imageUrl ? (
                                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -93,7 +95,7 @@ export default function ClassicGrid({
                                     </div>
                                 )}
                             </div>
-                            {item.title && (
+                            {showItemTitles && item.title && (
                                 <h4 className="mt-2 truncate text-center text-xs font-semibold group-hover:underline sm:text-sm">
                                     {item.title}
                                 </h4>
