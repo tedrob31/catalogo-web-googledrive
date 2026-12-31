@@ -308,11 +308,17 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
             }
 
             if (!rootAlbum) return;
-            const segments = window.location.pathname.split('/').filter(Boolean);
+            const rawSegments = window.location.pathname.split('/').filter(Boolean);
+            const normalizedSegments =
+                rawSegments.length > 0 &&
+                (rawSegments[0] === 'catalogo' || rawSegments[0] === slugify(rootAlbum.name))
+                    ? rawSegments.slice(1)
+                    : rawSegments;
             const targetPath =
-                segments.length === 0
+                normalizedSegments.length === 0
                     ? [rootAlbum]
-                    : findAlbumBySlugPath(rootAlbum, segments) || [rootAlbum];
+                    : findAlbumBySlugPath(rootAlbum, rawSegments) ||
+                      findAlbumBySlugPath(rootAlbum, normalizedSegments) || [rootAlbum];
 
             setActivePath((prev) => {
                 if (
@@ -624,13 +630,41 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
                         appConfig={config}
                         onNavigateHref={(href) => {
                             if (!rootAlbum) return;
-                            const segments = href.split('?')[0].split('#')[0].split('/').filter(Boolean);
-                            if (segments.length === 0) {
+                            const rawSegments = href.split('?')[0].split('#')[0].split('/').filter(Boolean);
+                            if (rawSegments.length === 0) {
                                 setActivePath([rootAlbum]);
                                 window.history.pushState({ path: [rootAlbum.id] }, '', '/');
                                 return;
                             }
-                            const found = findAlbumBySlugPath(rootAlbum, segments);
+
+                            // 1) Intento directo por ruta de slugs
+                            let found = findAlbumBySlugPath(rootAlbum, rawSegments);
+
+                            // 2) Si la ruta guardada trae prefijo de carpeta raíz (ej. /catalogo/damas/), quitarlo y buscar
+                            if (
+                                !found &&
+                                rawSegments.length > 1 &&
+                                (rawSegments[0] === 'catalogo' || rawSegments[0] === slugify(rootAlbum.name))
+                            ) {
+                                found = findAlbumBySlugPath(rootAlbum, rawSegments.slice(1));
+                            }
+
+                            // 3) Fallback por último segmento en todo el árbol para garantizar navegación 0ms sin recarga
+                            if (!found) {
+                                const targetSlug = rawSegments[rawSegments.length - 1];
+                                const findByLastSlug = (node: Album): Album[] | null => {
+                                    for (const sub of node.subAlbums) {
+                                        if (slugify(sub.name) === targetSlug) {
+                                            return [node, sub];
+                                        }
+                                        const deeper = findByLastSlug(sub);
+                                        if (deeper) return [node, ...deeper];
+                                    }
+                                    return null;
+                                };
+                                found = findByLastSlug(rootAlbum);
+                            }
+
                             if (found && found.length > 0) {
                                 setSearchQuery('');
                                 lightboxHistoryPushedRef.current = false;

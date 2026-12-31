@@ -3,6 +3,7 @@
 import type { MouseEvent } from 'react';
 import { StorefrontBlock } from '@/lib/storefront';
 import { sanitizeSafeHref } from '@/lib/safe-redirect';
+import { resolveStorefrontImageUrl } from '@/lib/cloudflare-images';
 import { AppConfig } from '@/lib/config';
 
 interface HeroSplitProps {
@@ -101,7 +102,7 @@ export default function HeroSplit({
                     {block.imageUrl ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
-                            src={block.imageUrl}
+                            src={resolveStorefrontImageUrl(block.imageUrl, 'card')}
                             alt={block.title || 'Portada'}
                             className="h-full w-full object-cover"
                         />

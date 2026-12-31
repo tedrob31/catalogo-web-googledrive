@@ -3,6 +3,7 @@
 import type { MouseEvent } from 'react';
 import { StorefrontBlock } from '@/lib/storefront';
 import { sanitizeSafeHref } from '@/lib/safe-redirect';
+import { resolveStorefrontImageUrl } from '@/lib/cloudflare-images';
 
 interface CategoryCarouselProps {
     block: StorefrontBlock;
@@ -74,7 +75,7 @@ export default function CategoryCarousel({
                                     {item.imageUrl ? (
                                         /* eslint-disable-next-line @next/next/no-img-element */
                                         <img
-                                            src={item.imageUrl}
+                                            src={resolveStorefrontImageUrl(item.imageUrl, 'card')}
                                             alt={item.title || `Categoría ${idx + 1}`}
                                             loading="lazy"
                                             className={`w-full object-cover transition-transform duration-500 group-hover:scale-105 ${

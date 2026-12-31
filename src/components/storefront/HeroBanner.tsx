@@ -3,6 +3,7 @@
 import type { MouseEvent } from 'react';
 import { StorefrontBlock } from '@/lib/storefront';
 import { sanitizeSafeHref } from '@/lib/safe-redirect';
+import { resolveStorefrontImageUrl } from '@/lib/cloudflare-images';
 
 interface HeroBannerProps {
     block: StorefrontBlock;
@@ -19,8 +20,8 @@ export default function HeroBanner({
 }: HeroBannerProps) {
     if (!block.imageUrl && !block.mobileImageUrl) return null;
 
-    const desktopSrc = block.imageUrl || block.mobileImageUrl || '';
-    const mobileSrc = block.mobileImageUrl || desktopSrc;
+    const desktopSrc = resolveStorefrontImageUrl(block.imageUrl || block.mobileImageUrl || '', 'banner');
+    const mobileSrc = resolveStorefrontImageUrl(block.mobileImageUrl || block.imageUrl || '', 'card');
 
     let aspectClass = forceMobile ? 'aspect-[4/3]' : 'aspect-[4/3] md:aspect-[21/9]';
     if (block.aspectRatio === 'video') aspectClass = 'aspect-video';

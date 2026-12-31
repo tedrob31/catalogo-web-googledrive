@@ -3,6 +3,7 @@
 import type { MouseEvent } from 'react';
 import { StorefrontBlock } from '@/lib/storefront';
 import { sanitizeSafeHref } from '@/lib/safe-redirect';
+import { resolveStorefrontImageUrl } from '@/lib/cloudflare-images';
 
 interface PromoGridProps {
     block: StorefrontBlock;
@@ -58,7 +59,7 @@ export default function PromoGrid({
                 {item.imageUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
-                        src={item.imageUrl}
+                        src={resolveStorefrontImageUrl(item.imageUrl, 'card')}
                         alt={item.title || 'Destacado'}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"

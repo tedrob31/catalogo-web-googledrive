@@ -26,6 +26,7 @@ import {
 } from 'react-icons/fi';
 import StorefrontView from '../storefront/StorefrontView';
 import { AppConfig } from '@/lib/config';
+import { resolveStorefrontImageUrl } from '@/lib/cloudflare-images';
 
 interface BrandPreview {
     siteTitle: string;
@@ -415,8 +416,8 @@ export default function StorefrontBuilder({
                 imageUrl: allSelectableCovers[0] || '',
                 mobileImageUrl: '',
                 linkHref: albumLinkOptions[0]?.href || '/',
-                aspectRatio: 'auto',
-                spacing: 'medium',
+                aspectRatio: 'intrinsic',
+                spacing: 'small',
             };
         } else {
             newBlock = {
@@ -1494,13 +1495,19 @@ export default function StorefrontBuilder({
                     onClick={() => setCoverPickerTarget(null)}
                 >
                     <div
-                        className="flex max-h-[82dvh] w-full max-w-2xl flex-col rounded-2xl border border-shell-line-strong bg-shell-surface p-5 shadow-2xl"
+                        className="flex max-h-[84dvh] w-full max-w-3xl flex-col rounded-2xl border border-shell-line-strong bg-shell-surface p-5 shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between border-b border-shell-line pb-3">
-                            <h3 className="text-[14px] font-bold text-shell-ink">
-                                Elegir imagen de tu catálogo
-                            </h3>
+                            <div>
+                                <h3 className="text-[14px] font-bold text-shell-ink">
+                                    Elegir imagen de tu catálogo
+                                </h3>
+                                <p className="mt-0.5 text-[11.5px] text-shell-muted">
+                                    {filteredCovers.length}{' '}
+                                    {filteredCovers.length === 1 ? 'imagen disponible' : 'imágenes disponibles'}
+                                </p>
+                            </div>
                             <button
                                 type="button"
                                 onClick={() => setCoverPickerTarget(null)}
@@ -1516,31 +1523,45 @@ export default function StorefrontBuilder({
                             value={coverFilter}
                             onChange={(e) => setCoverFilter(e.target.value)}
                             placeholder="Filtrar por nombre de archivo..."
-                            className={`${fieldCls} mt-3`}
+                            className={`${fieldCls} mt-3 shrink-0`}
                         />
 
-                        <div className="mt-3 grid flex-1 grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4">
+                        <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
                             {filteredCovers.length === 0 ? (
-                                <div className="col-span-full py-10 text-center text-xs text-shell-muted">
+                                <div className="py-12 text-center text-xs text-shell-muted">
                                     No hay imágenes disponibles. Sube fotos en Gestor Web o sincroniza Drive primero.
                                 </div>
                             ) : (
-                                filteredCovers.slice(0, 80).map((url, idx) => (
-                                    <button
-                                        key={`${url}-${idx}`}
-                                        type="button"
-                                        onClick={() => handleSelectCover(url)}
-                                        className="group relative aspect-square cursor-pointer overflow-hidden rounded-xl border border-shell-line bg-shell-raised transition hover:border-shell-accent"
-                                    >
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                            src={url}
-                                            alt=""
-                                            loading="lazy"
-                                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                        />
-                                    </button>
-                                ))
+                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                                    {filteredCovers.slice(0, 80).map((url, idx) => {
+                                        const rawName = decodeURIComponent(
+                                            url.split('/').pop()?.split('?')[0] || ''
+                                        ).replace(/-[a-f0-9]{16,}(\.[a-z0-9]+)$/i, '$1');
+                                        return (
+                                            <button
+                                                key={`${url}-${idx}`}
+                                                type="button"
+                                                onClick={() => handleSelectCover(url)}
+                                                className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-shell-line bg-shell-raised text-left transition hover:border-shell-accent"
+                                            >
+                                                <div className="relative aspect-square w-full overflow-hidden bg-shell-bg p-1">
+                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                    <img
+                                                        src={resolveStorefrontImageUrl(url, 'card')}
+                                                        alt={rawName || 'Imagen'}
+                                                        loading="lazy"
+                                                        className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                                                    />
+                                                </div>
+                                                {rawName && (
+                                                    <span className="truncate border-t border-shell-line px-2 py-1.5 font-mono text-[10px] text-shell-ink-soft">
+                                                        {rawName}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             )}
                         </div>
                     </div>

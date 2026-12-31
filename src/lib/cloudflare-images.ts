@@ -136,43 +136,64 @@ export const CloudflareImageProfiles = {
 };
 
 /**
+ * Extrae la clave relativa de R2 desde una URL de nuestro CDN (directa o /cdn-cgi/image/...).
+ */
+function extractR2KeyFromCdnUrl(url?: string): string | null {
+  if (!url) return null;
+  const cdnDomain = getR2PublicDomain();
+  if (!url.includes(cdnDomain) && !url.includes('/cdn-cgi/image/')) {
+    return null;
+  }
+
+  if (url.includes('/cdn-cgi/image/')) {
+    const parts = url.split('/cdn-cgi/image/');
+    if (parts.length > 1) {
+      const afterCdnCgi = parts[1];
+      const firstSlash = afterCdnCgi.indexOf('/');
+      if (firstSlash !== -1) {
+        return decodeURIComponent(afterCdnCgi.substring(firstSlash + 1));
+      }
+    }
+    return null;
+  }
+
+  try {
+    const parsed = new URL(url);
+    return decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Optimiza cualquier URL de fondo (incluso si fue guardada previamente como miniatura de portada cuadrada)
  * para que se entregue a través de Cloudflare Image Resizing en calidad wallpaper HD.
  */
 export function optimizeWallpaperUrl(url?: string): string {
   if (!url) return '';
-  // Si no pertenece a nuestro CDN de Cloudflare R2, devolver tal cual
-  const cdnDomain = getR2PublicDomain();
-  if (!url.includes(cdnDomain) && !url.includes('/cdn-cgi/image/')) {
-    return url;
-  }
-
-  // Extraer la clave relativa de R2 (después de cdn-cgi/image/... o del dominio)
-  let r2Key = '';
-  if (url.includes('/cdn-cgi/image/')) {
-    const parts = url.split('/cdn-cgi/image/');
-    if (parts.length > 1) {
-      // Eliminar las opciones previas (ej. "width=600,height=600,fit=cover/")
-      const afterCdnCgi = parts[1];
-      const firstSlash = afterCdnCgi.indexOf('/');
-      if (firstSlash !== -1) {
-        r2Key = decodeURIComponent(afterCdnCgi.substring(firstSlash + 1));
-      }
-    }
-  } else {
-    try {
-      const parsed = new URL(url);
-      r2Key = decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
-    } catch {
-      r2Key = url;
-    }
-  }
-
+  const r2Key = extractR2KeyFromCdnUrl(url);
   if (r2Key) {
     return CloudflareImageProfiles.wallpaper(r2Key);
   }
-
   return url;
+}
+
+/**
+ * Reescribe URLs de portada usadas en el Storefront para preservar su proporción original
+ * (`fit=scale-down`) en lugar del recorte cuadrado `600x600` del perfil `cover`.
+ * - `card`: 800px ancho (ideal para grillas 1:1, 4:5, carruseles y bentos sin recorte forzado).
+ * - `banner`: 1600px ancho HD (ideal para banners panorámicos 21:9 / 16:9).
+ */
+export function resolveStorefrontImageUrl(
+  url?: string,
+  profile: 'card' | 'banner' = 'card'
+): string {
+  if (!url) return '';
+  const r2Key = extractR2KeyFromCdnUrl(url);
+  if (!r2Key) return url;
+  return profile === 'banner'
+    ? CloudflareImageProfiles.catalog(r2Key)
+    : CloudflareImageProfiles.grid(r2Key);
 }
 
 export const ImageProfiles = CloudflareImageProfiles;
