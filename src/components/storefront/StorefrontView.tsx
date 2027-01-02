@@ -5,7 +5,6 @@ import RetailMosaic from './RetailMosaic';
 import CategoryPills from './CategoryPills';
 import CategoryCarousel from './CategoryCarousel';
 import ClassicGrid from './ClassicGrid';
-import PromoGrid from './PromoGrid';
 import RichTextBlock from './RichTextBlock';
 import { AppConfig } from '@/lib/config';
 
@@ -66,6 +65,7 @@ export default function StorefrontView({
                             />
                         );
                     case 'retail_mosaic':
+                    case 'promo_grid':
                         return (
                             <RetailMosaic
                                 key={block.id}
@@ -88,16 +88,6 @@ export default function StorefrontView({
                     case 'classic_grid':
                         return (
                             <ClassicGrid
-                                key={block.id}
-                                block={block}
-                                isPreview={isPreview}
-                                forceMobile={forceMobile}
-                                onNavigateHref={onNavigateHref}
-                            />
-                        );
-                    case 'promo_grid':
-                        return (
-                            <PromoGrid
                                 key={block.id}
                                 block={block}
                                 isPreview={isPreview}

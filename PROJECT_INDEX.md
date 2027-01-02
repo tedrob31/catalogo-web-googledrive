@@ -136,7 +136,7 @@ Este documento es el **mapa maestro** del repositorio para asistentes de IA (Ant
 - **Auth**: `auth/TurnstileWidget.tsx`.
 - **Landing**: `landing/LandingNeko.tsx`, `landing/LandingMinimal.tsx`, `landing/LandingClassic.tsx`.
 - **Dashboard (`dashboard/`)**: `DashboardHeader.tsx`, `DashboardSidebar.tsx`, `DashboardStatusStrip.tsx`, `MediaSourceSwitcher.tsx`, `DriveTab.tsx`, `WebMediaTab.tsx`, `BrandingTab.tsx`, `DesignTab.tsx`, `EffectsTab.tsx`, `HistoryTab.tsx`, `CoverSelectorModal.tsx`, `AccountSecurityModal.tsx`, `ShellConfirmModal.tsx`, `ShellToast.tsx`, `NekoParadeStage.tsx`.
-- **Storefront (`admin/` y `storefront/`)**: `admin/StorefrontBuilder.tsx`, `storefront/StorefrontView.tsx`, `HeroBanner.tsx`, `HeroSplit.tsx`, `RetailMosaic.tsx`, `CategoryPills.tsx`, `CategoryCarousel.tsx`, `PromoGrid.tsx`, `ClassicGrid.tsx`, `RichTextBlock.tsx`.
+- **Storefront (`admin/` y `storefront/`)**: `admin/StorefrontBuilder.tsx`, `storefront/StorefrontView.tsx`, `HeroBanner.tsx`, `HeroSplit.tsx`, `RetailMosaic.tsx`, `CategoryPills.tsx`, `CategoryCarousel.tsx`, `ClassicGrid.tsx`, `RichTextBlock.tsx`.
 
 ---
 

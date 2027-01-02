@@ -65,11 +65,40 @@ export default function RetailMosaic({
         key: string
     ) => {
         const safeHref = !isPreview ? sanitizeSafeHref(item.linkHref) : null;
-        const cardCls = isFeatured
-            ? forceMobile
-                ? 'aspect-[8/5]'
-                : 'aspect-[8/5] md:aspect-auto md:h-full'
-            : 'aspect-[4/5]';
+        const mode = block.aspectRatio || 'auto';
+
+        // 'auto' respeta la proporción natural de cada foto en móvil (cero recortes)
+        // y en PC el Medio Banner iguala la altura exacta de las 2 tarjetas laterales.
+        let cardCls: string;
+        let imgCls: string;
+
+        if (mode === 'square') {
+            cardCls = isFeatured
+                ? forceMobile
+                    ? 'aspect-[2/1]'
+                    : 'aspect-[2/1] md:aspect-auto md:h-full'
+                : 'aspect-square';
+            imgCls = 'h-full w-full object-cover transition-transform duration-500 group-hover:scale-105';
+        } else if (mode === 'portrait') {
+            cardCls = isFeatured
+                ? forceMobile
+                    ? 'aspect-[8/5]'
+                    : 'aspect-[8/5] md:aspect-auto md:h-full'
+                : 'aspect-[4/5]';
+            imgCls = 'h-full w-full object-cover transition-transform duration-500 group-hover:scale-105';
+        } else {
+            // Modo automático: detecta la proporción natural de cada foto (banner rectangular + 4:5 o 1:1)
+            cardCls = isFeatured
+                ? forceMobile
+                    ? ''
+                    : 'md:h-full'
+                : '';
+            imgCls = isFeatured
+                ? forceMobile
+                    ? 'block h-auto w-full transition-transform duration-500 group-hover:scale-105'
+                    : 'block h-auto w-full md:h-full md:object-cover transition-transform duration-500 group-hover:scale-105'
+                : 'block h-auto w-full transition-transform duration-500 group-hover:scale-105';
+        }
 
         const inner = (
             <div
@@ -81,11 +110,11 @@ export default function RetailMosaic({
                         src={resolveStorefrontImageUrl(item.imageUrl, isFeatured ? 'banner' : 'card')}
                         alt={item.title || 'Destacado'}
                         loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        className={imgCls}
                     />
                 ) : (
-                    <div className="flex h-full w-full items-center justify-center text-xs text-gray-400">
-                        {isFeatured ? 'Medio Banner (16:10)' : 'Portada (4:5)'}
+                    <div className="flex aspect-[4/3] w-full items-center justify-center text-xs text-gray-400">
+                        {isFeatured ? 'Medio Banner' : 'Portada'}
                     </div>
                 )}
 

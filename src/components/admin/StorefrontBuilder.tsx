@@ -58,7 +58,6 @@ const BLOCK_TYPES: BlockType[] = [
     'classic_grid',
     'category_carousel',
     'hero_banner',
-    'promo_grid',
     'rich_text',
 ];
 
@@ -69,18 +68,18 @@ const BLOCK_LABELS: Record<BlockType, string> = {
     classic_grid: 'Grilla (4 → 2×2)',
     category_carousel: 'Carrusel',
     hero_banner: 'Banner panorámico',
-    promo_grid: 'Bento 1+2 (1:1)',
+    promo_grid: 'Mosaico 2+1+1',
     rich_text: 'Texto libre',
 };
 
 const BLOCK_HINTS: Record<BlockType, string> = {
     category_pills: 'Pestañas horizontales arriba (estilo Falabella)',
     hero_split: 'Texto HTML + 1 sola foto (ideal PC y móvil)',
-    retail_mosaic: '1 Medio Banner (16:10) + 2 portadas 4:5 (izq/der y arriba/abajo)',
+    retail_mosaic: '1 Medio Banner + 2 portadas (se adapta a tus fotos, izq/der y arriba/abajo)',
     classic_grid: '4 tarjetas en fila en PC, 2×2 en celular (máx. 4 por fila)',
     category_carousel: 'Tarjetas deslizables en horizontal',
     hero_banner: 'Banner ancho panorámico con imagen móvil opcional',
-    promo_grid: 'Bento cuadrado fijo (3 elementos 1:1)',
+    promo_grid: '1 Medio Banner + 2 portadas (se adapta a tus fotos, izq/der y arriba/abajo)',
     rich_text: 'Título o aviso tipográfico',
 };
 
@@ -369,6 +368,8 @@ export default function StorefrontBuilder({
                 id,
                 type,
                 title: '',
+                aspectRatio: 'auto',
+                splitReverse: false,
                 hideItemTitles: true,
                 spacing: 'small',
                 items: [0, 1, 2].map((i) => ({
@@ -1077,8 +1078,9 @@ export default function StorefrontBuilder({
                                 </div>
                             )}
 
-                            {/* Campos específicos: RETAIL MOSAIC (Medio Banner + 2 portadas 4:5) */}
-                            {selectedBlock.type === 'retail_mosaic' && (
+                            {/* Campos específicos: RETAIL MOSAIC / PROMO GRID (Medio Banner + 2 portadas) */}
+                            {(selectedBlock.type === 'retail_mosaic' ||
+                                selectedBlock.type === 'promo_grid') && (
                                 <div className="space-y-2.5">
                                     <div>
                                         <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
@@ -1113,9 +1115,24 @@ export default function StorefrontBuilder({
                                             </button>
                                         </div>
                                     </div>
-                                    <p className="rounded-lg border border-shell-line bg-shell-raised/50 px-3 py-2 text-[11px] leading-relaxed text-shell-muted">
-                                        Medida ideal: <strong>Slot 1</strong> horizontal <strong>16:10</strong> (ej. 1200×750) y <strong>Slots 2 y 3</strong> verticales <strong>4:5</strong> (ej. 800×1000). Encajan igual en PC y celular.
-                                    </p>
+                                    <div>
+                                        <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
+                                            Proporción de las fotos
+                                        </label>
+                                        <select
+                                            value={selectedBlock.aspectRatio || 'auto'}
+                                            onChange={(e) =>
+                                                updateBlock(selectedBlockIndex, {
+                                                    aspectRatio: e.target.value as AspectRatio,
+                                                })
+                                            }
+                                            className={fieldCls}
+                                        >
+                                            <option value="auto">Automática (respeta tus fotos sin recortar)</option>
+                                            <option value="portrait">Forzar 16:10 + 4:5 (Falabella)</option>
+                                            <option value="square">Forzar 2:1 + 1:1 (Cuadradas)</option>
+                                        </select>
+                                    </div>
                                 </div>
                             )}
 
@@ -1368,15 +1385,12 @@ export default function StorefrontBuilder({
                                     <div className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
                                         {selectedBlock.items.map((item, itemIdx) => {
                                             const slotBadge =
-                                                selectedBlock.type === 'retail_mosaic'
+                                                selectedBlock.type === 'retail_mosaic' ||
+                                                selectedBlock.type === 'promo_grid'
                                                     ? itemIdx === 0
-                                                        ? 'Medio Banner · 16:10'
-                                                        : `Portada ${itemIdx} · 4:5`
-                                                    : selectedBlock.type === 'promo_grid'
-                                                      ? itemIdx === 0
-                                                          ? 'Principal · 1:1'
-                                                          : `Tarjeta ${itemIdx} · 1:1`
-                                                      : null;
+                                                        ? 'Slot 1 · Medio Banner (horizontal)'
+                                                        : `Slot ${itemIdx + 1} · Portada (4:5 o 1:1)`
+                                                    : null;
 
                                             return (
                                             <div
