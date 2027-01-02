@@ -69,18 +69,18 @@ const BLOCK_LABELS: Record<BlockType, string> = {
     classic_grid: 'Grilla (4 → 2×2)',
     category_carousel: 'Carrusel',
     hero_banner: 'Banner panorámico',
-    promo_grid: 'Bento 1+4 (1:1)',
+    promo_grid: 'Bento 1+2 (1:1)',
     rich_text: 'Texto libre',
 };
 
 const BLOCK_HINTS: Record<BlockType, string> = {
     category_pills: 'Pestañas horizontales arriba (estilo Falabella)',
     hero_split: 'Texto HTML + 1 sola foto (ideal PC y móvil)',
-    retail_mosaic: '1 medio banner + 2 laterales (misma foto PC/móvil)',
-    classic_grid: '4 cuadradas en fila en PC, 2×2 en celular',
-    category_carousel: 'Tarjetas cuadradas deslizables en horizontal',
-    hero_banner: 'Banner ancho con imagen móvil opcional',
-    promo_grid: '1 cuadrada grande + 4 cuadradas 2×2 (cero recortes)',
+    retail_mosaic: '1 Medio Banner (16:10) + 2 portadas 4:5 (izq/der y arriba/abajo)',
+    classic_grid: '4 tarjetas en fila en PC, 2×2 en celular (máx. 4 por fila)',
+    category_carousel: 'Tarjetas deslizables en horizontal',
+    hero_banner: 'Banner ancho panorámico con imagen móvil opcional',
+    promo_grid: 'Bento cuadrado fijo (3 elementos 1:1)',
     rich_text: 'Título o aviso tipográfico',
 };
 
@@ -394,7 +394,7 @@ export default function StorefrontBuilder({
                 })),
             };
         } else if (type === 'category_carousel' || type === 'promo_grid') {
-            const count = type === 'promo_grid' ? 5 : 4;
+            const count = type === 'promo_grid' ? 3 : 4;
             newBlock = {
                 id,
                 type,
@@ -1077,64 +1077,115 @@ export default function StorefrontBuilder({
                                 </div>
                             )}
 
+                            {/* Campos específicos: RETAIL MOSAIC (Medio Banner + 2 portadas 4:5) */}
+                            {selectedBlock.type === 'retail_mosaic' && (
+                                <div className="space-y-2.5">
+                                    <div>
+                                        <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
+                                            Posición del Medio Banner
+                                        </label>
+                                        <div className="grid grid-cols-2 gap-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    updateBlock(selectedBlockIndex, { splitReverse: false })
+                                                }
+                                                className={`cursor-pointer rounded-lg border px-2.5 py-2 text-[11.5px] font-semibold transition ${
+                                                    !selectedBlock.splitReverse
+                                                        ? 'border-shell-accent bg-shell-accent text-shell-accent-ink'
+                                                        : 'border-shell-line bg-shell-raised text-shell-ink-soft hover:text-shell-ink'
+                                                }`}
+                                            >
+                                                Izquierda · Arriba móvil
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    updateBlock(selectedBlockIndex, { splitReverse: true })
+                                                }
+                                                className={`cursor-pointer rounded-lg border px-2.5 py-2 text-[11.5px] font-semibold transition ${
+                                                    selectedBlock.splitReverse
+                                                        ? 'border-shell-accent bg-shell-accent text-shell-accent-ink'
+                                                        : 'border-shell-line bg-shell-raised text-shell-ink-soft hover:text-shell-ink'
+                                                }`}
+                                            >
+                                                Derecha · Abajo móvil
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <p className="rounded-lg border border-shell-line bg-shell-raised/50 px-3 py-2 text-[11px] leading-relaxed text-shell-muted">
+                                        Medida ideal: <strong>Slot 1</strong> horizontal <strong>16:10</strong> (ej. 1200×750) y <strong>Slots 2 y 3</strong> verticales <strong>4:5</strong> (ej. 800×1000). Encajan igual en PC y celular.
+                                    </p>
+                                </div>
+                            )}
+
                             {/* Campos específicos: CLASSIC GRID */}
                             {selectedBlock.type === 'classic_grid' && (
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    <div>
-                                        <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
-                                            Columnas PC
-                                        </label>
-                                        <select
-                                            value={selectedBlock.gridColumnsDesktop || 4}
-                                            onChange={(e) =>
-                                                updateBlock(selectedBlockIndex, {
-                                                    gridColumnsDesktop: Number(e.target.value),
-                                                })
-                                            }
-                                            className={fieldCls}
-                                        >
-                                            <option value={2}>2 grandes</option>
-                                            <option value={3}>3 columnas</option>
-                                            <option value={4}>4 en fila (Falabella)</option>
-                                            <option value={5}>5 columnas</option>
-                                        </select>
+                                <div className="space-y-2.5">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div>
+                                            <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
+                                                Columnas PC
+                                            </label>
+                                            <select
+                                                value={selectedBlock.gridColumnsDesktop || 4}
+                                                onChange={(e) =>
+                                                    updateBlock(selectedBlockIndex, {
+                                                        gridColumnsDesktop: Number(e.target.value),
+                                                    })
+                                                }
+                                                className={fieldCls}
+                                            >
+                                                <option value={2}>2 grandes</option>
+                                                <option value={3}>3 columnas</option>
+                                                <option value={4}>4 en fila (Falabella)</option>
+                                                <option value={5}>5 columnas</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
+                                                Columnas Móvil
+                                            </label>
+                                            <select
+                                                value={selectedBlock.gridColumnsMobile || 2}
+                                                onChange={(e) =>
+                                                    updateBlock(selectedBlockIndex, {
+                                                        gridColumnsMobile: Number(e.target.value),
+                                                    })
+                                                }
+                                                className={fieldCls}
+                                            >
+                                                <option value={1}>1 columna</option>
+                                                <option value={2}>2×2 (recomendado)</option>
+                                                <option value={3}>3 columnas</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
+                                                Formato tarjeta
+                                            </label>
+                                            <select
+                                                value={selectedBlock.aspectRatio || 'square'}
+                                                onChange={(e) =>
+                                                    updateBlock(selectedBlockIndex, {
+                                                        aspectRatio: e.target.value as AspectRatio,
+                                                    })
+                                                }
+                                                className={fieldCls}
+                                            >
+                                                <option value="square">Cuadrada (1:1)</option>
+                                                <option value="portrait">Vertical (4:5)</option>
+                                                <option value="auto">Original (sin recorte)</option>
+                                            </select>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
-                                            Columnas Móvil
-                                        </label>
-                                        <select
-                                            value={selectedBlock.gridColumnsMobile || 2}
-                                            onChange={(e) =>
-                                                updateBlock(selectedBlockIndex, {
-                                                    gridColumnsMobile: Number(e.target.value),
-                                                })
-                                            }
-                                            className={fieldCls}
-                                        >
-                                            <option value={1}>1 columna</option>
-                                            <option value={2}>2×2 (recomendado)</option>
-                                            <option value={3}>3 columnas</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.08em] text-shell-muted">
-                                            Formato tarjeta
-                                        </label>
-                                        <select
-                                            value={selectedBlock.aspectRatio || 'square'}
-                                            onChange={(e) =>
-                                                updateBlock(selectedBlockIndex, {
-                                                    aspectRatio: e.target.value as AspectRatio,
-                                                })
-                                            }
-                                            className={fieldCls}
-                                        >
-                                            <option value="square">Cuadrada (1:1)</option>
-                                            <option value="portrait">Vertical (4:5)</option>
-                                            <option value="auto">Original</option>
-                                        </select>
-                                    </div>
+                                    <p className="rounded-lg border border-shell-line bg-shell-raised/50 px-3 py-2 text-[11px] text-shell-muted">
+                                        {selectedBlock.aspectRatio === 'portrait'
+                                            ? 'Medida recomendada: portadas verticales 4:5 (ej. 800×1000). Límite de 4 elementos por bloque.'
+                                            : selectedBlock.aspectRatio === 'auto'
+                                              ? 'Respeta la proporción original de tus fotos sin recortar. Límite de 4 elementos por bloque.'
+                                              : 'Medida recomendada: portadas cuadradas 1:1 (ej. 1000×1000). Límite de 4 elementos por bloque.'}
+                                    </p>
                                 </div>
                             )}
 
@@ -1251,23 +1302,32 @@ export default function StorefrontBuilder({
                             )}
 
                             {/* Editor de elementos (para bloques multi-item) */}
-                            {selectedBlock.items && (
+                            {selectedBlock.items && (() => {
+                                const maxItems =
+                                    selectedBlock.type === 'retail_mosaic' ||
+                                    selectedBlock.type === 'promo_grid'
+                                        ? 3
+                                        : selectedBlock.type === 'classic_grid'
+                                          ? Math.max(2, selectedBlock.gridColumnsDesktop || 4)
+                                          : null;
+                                const isFixedThree =
+                                    selectedBlock.type === 'retail_mosaic' ||
+                                    selectedBlock.type === 'promo_grid';
+                                const canAddItem = maxItems === null || selectedBlock.items.length < maxItems;
+
+                                return (
                                 <div className="space-y-2.5 border-t border-shell-line pt-3.5">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] text-shell-muted">
-                                            Elementos ({selectedBlock.items.length})
+                                            Elementos ({selectedBlock.items.length}
+                                            {maxItems ? ` / ${maxItems}` : ''})
                                         </span>
                                         <div className="flex items-center gap-1.5">
                                             {albumLinkOptions.length > 0 && (
                                                 <button
                                                     type="button"
                                                     onClick={() => {
-                                                        const limit =
-                                                            selectedBlock.type === 'promo_grid'
-                                                                ? 5
-                                                                : selectedBlock.type === 'retail_mosaic'
-                                                                  ? 3
-                                                                  : 8;
+                                                        const limit = maxItems ?? 8;
                                                         updateBlock(selectedBlockIndex, {
                                                             items: albumLinkOptions.slice(0, limit).map((a) => ({
                                                                 title: a.name,
@@ -1281,125 +1341,150 @@ export default function StorefrontBuilder({
                                                     Autollenar con álbumes
                                                 </button>
                                             )}
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    updateBlock(selectedBlockIndex, {
-                                                        items: [
-                                                            ...(selectedBlock.items || []),
-                                                            {
-                                                                title: '',
-                                                                linkHref: '/',
-                                                                imageUrl: '',
-                                                            },
-                                                        ],
-                                                    })
-                                                }
-                                                className={btnCls}
-                                            >
-                                                <FiPlus className="h-3 w-3" />
-                                                <span>Añadir</span>
-                                            </button>
+                                            {canAddItem && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        updateBlock(selectedBlockIndex, {
+                                                            items: [
+                                                                ...(selectedBlock.items || []),
+                                                                {
+                                                                    title: '',
+                                                                    linkHref: '/',
+                                                                    imageUrl: '',
+                                                                },
+                                                            ],
+                                                        })
+                                                    }
+                                                    className={btnCls}
+                                                >
+                                                    <FiPlus className="h-3 w-3" />
+                                                    <span>Añadir</span>
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
 
                                     <div className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
-                                        {selectedBlock.items.map((item, itemIdx) => (
+                                        {selectedBlock.items.map((item, itemIdx) => {
+                                            const slotBadge =
+                                                selectedBlock.type === 'retail_mosaic'
+                                                    ? itemIdx === 0
+                                                        ? 'Medio Banner · 16:10'
+                                                        : `Portada ${itemIdx} · 4:5`
+                                                    : selectedBlock.type === 'promo_grid'
+                                                      ? itemIdx === 0
+                                                          ? 'Principal · 1:1'
+                                                          : `Tarjeta ${itemIdx} · 1:1`
+                                                      : null;
+
+                                            return (
                                             <div
                                                 key={itemIdx}
-                                                className="flex flex-col gap-2.5 rounded-xl border border-shell-line bg-shell-raised/60 p-3 sm:flex-row sm:items-center"
+                                                className="flex flex-col gap-2 rounded-xl border border-shell-line bg-shell-raised/60 p-3"
                                             >
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setCoverPickerTarget({
-                                                            blockId: selectedBlock.id,
-                                                            field: 'imageUrl',
-                                                            itemIdx,
-                                                        })
-                                                    }
-                                                    title="Cambiar imagen"
-                                                    className="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-shell-line-strong bg-shell-surface text-shell-muted hover:border-shell-accent"
-                                                >
-                                                    {item.imageUrl ? (
-                                                        /* eslint-disable-next-line @next/next/no-img-element */
-                                                        <img
-                                                            src={item.imageUrl}
-                                                            alt=""
-                                                            className="h-full w-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <FiImage className="h-4 w-4" />
-                                                    )}
-                                                </button>
-
-                                                <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
-                                                    <input
-                                                        type="text"
-                                                        value={item.title || ''}
-                                                        onChange={(e) => {
-                                                            const nextItems = [...(selectedBlock.items || [])];
-                                                            nextItems[itemIdx] = {
-                                                                ...nextItems[itemIdx],
-                                                                title: e.target.value,
-                                                            };
-                                                            updateBlock(selectedBlockIndex, { items: nextItems });
-                                                        }}
-                                                        placeholder={
-                                                            selectedBlock.type === 'retail_mosaic' && itemIdx === 0
-                                                                ? 'Título destacado (Medio Banner)'
-                                                                : 'Título de categoría'
+                                                {slotBadge && (
+                                                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-shell-muted">
+                                                        {slotBadge}
+                                                    </span>
+                                                )}
+                                                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setCoverPickerTarget({
+                                                                blockId: selectedBlock.id,
+                                                                field: 'imageUrl',
+                                                                itemIdx,
+                                                            })
                                                         }
-                                                        className={fieldCls}
-                                                    />
-                                                    <select
-                                                        value={item.linkHref || '/'}
-                                                        onChange={(e) => {
-                                                            const href = e.target.value;
-                                                            const matched = albumLinkOptions.find(
-                                                                (a) => a.href === href
-                                                            );
-                                                            const nextItems = [...(selectedBlock.items || [])];
-                                                            nextItems[itemIdx] = {
-                                                                ...nextItems[itemIdx],
-                                                                linkHref: href,
-                                                                title: nextItems[itemIdx].title || matched?.name || '',
-                                                                imageUrl:
-                                                                    nextItems[itemIdx].imageUrl ||
-                                                                    matched?.coverUrl ||
-                                                                    '',
-                                                            };
-                                                            updateBlock(selectedBlockIndex, { items: nextItems });
-                                                        }}
-                                                        className={fieldCls}
+                                                        title="Cambiar imagen"
+                                                        className="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-shell-line-strong bg-shell-surface text-shell-muted hover:border-shell-accent"
                                                     >
-                                                        <option value="/">Elegir álbum destino…</option>
-                                                        {albumLinkOptions.map((a) => (
-                                                            <option key={a.id} value={a.href}>
-                                                                {a.name}
-                                                            </option>
-                                                        ))}
-                                                    </select>
-                                                </div>
+                                                        {item.imageUrl ? (
+                                                            /* eslint-disable-next-line @next/next/no-img-element */
+                                                            <img
+                                                                src={resolveStorefrontImageUrl(item.imageUrl, 'card')}
+                                                                alt=""
+                                                                className="h-full w-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <FiImage className="h-4 w-4" />
+                                                        )}
+                                                    </button>
 
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        const nextItems = (selectedBlock.items || []).filter(
-                                                            (_, i) => i !== itemIdx
-                                                        );
-                                                        updateBlock(selectedBlockIndex, { items: nextItems });
-                                                    }}
-                                                    aria-label="Quitar elemento"
-                                                    className={btnDangerCls}
-                                                >
-                                                    <FiTrash2 className="h-3.5 w-3.5" />
-                                                </button>
+                                                    <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
+                                                        <input
+                                                            type="text"
+                                                            value={item.title || ''}
+                                                            onChange={(e) => {
+                                                                const nextItems = [...(selectedBlock.items || [])];
+                                                                nextItems[itemIdx] = {
+                                                                    ...nextItems[itemIdx],
+                                                                    title: e.target.value,
+                                                                };
+                                                                updateBlock(selectedBlockIndex, { items: nextItems });
+                                                            }}
+                                                            placeholder={
+                                                                selectedBlock.type === 'retail_mosaic' && itemIdx === 0
+                                                                    ? 'Título Medio Banner (opcional)'
+                                                                    : 'Título (opcional)'
+                                                            }
+                                                            className={fieldCls}
+                                                        />
+                                                        <select
+                                                            value={item.linkHref || '/'}
+                                                            onChange={(e) => {
+                                                                const href = e.target.value;
+                                                                const matched = albumLinkOptions.find(
+                                                                    (a) => a.href === href
+                                                                );
+                                                                const nextItems = [...(selectedBlock.items || [])];
+                                                                nextItems[itemIdx] = {
+                                                                    ...nextItems[itemIdx],
+                                                                    linkHref: href,
+                                                                    title: nextItems[itemIdx].title || matched?.name || '',
+                                                                    imageUrl:
+                                                                        nextItems[itemIdx].imageUrl ||
+                                                                        matched?.coverUrl ||
+                                                                        '',
+                                                                };
+                                                                updateBlock(selectedBlockIndex, { items: nextItems });
+                                                            }}
+                                                            className={fieldCls}
+                                                        >
+                                                            <option value="/">Elegir álbum destino…</option>
+                                                            {albumLinkOptions.map((a) => (
+                                                                <option key={a.id} value={a.href}>
+                                                                    {a.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+
+                                                    {(!isFixedThree || (selectedBlock.items?.length || 0) > 3) && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const nextItems = (selectedBlock.items || []).filter(
+                                                                    (_, i) => i !== itemIdx
+                                                                );
+                                                                updateBlock(selectedBlockIndex, { items: nextItems });
+                                                            }}
+                                                            aria-label="Quitar elemento"
+                                                            className={btnDangerCls}
+                                                        >
+                                                            <FiTrash2 className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 </div>
-                            )}
+                                );
+                            })()}
                                     </div>
                                 ) : (
                                     <div className="flex min-h-[160px] items-center justify-center rounded-2xl border border-dashed border-shell-line bg-shell-surface/50 p-6 text-center text-[12px] text-shell-muted">

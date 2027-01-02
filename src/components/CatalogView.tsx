@@ -388,7 +388,7 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
         // 2. Sincronizar URL en el navegador sin bloquear con peticiones de servidor
         const newUrl = constructUrl(newPath);
         window.history.pushState({ path: newPath.map(a => a.id) }, '', newUrl);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo(0, 0);
 
         // 3. Refrescar silenciosamente en background solo si ha pasado suficiente tiempo (throttle)
         triggerBackgroundRefresh();
@@ -402,7 +402,7 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
             setActivePath(newPath);
             const newUrl = constructUrl(newPath);
             window.history.pushState({ path: newPath.map(a => a.id) }, '', newUrl);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo(0, 0);
             triggerBackgroundRefresh();
         }
     };
@@ -414,7 +414,7 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
         setActivePath(newPath);
         const newUrl = constructUrl(newPath);
         window.history.pushState({ path: newPath.map(a => a.id) }, '', newUrl);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo(0, 0);
         triggerBackgroundRefresh();
     };
 
@@ -675,7 +675,7 @@ export default function CatalogView({ data, config, initialPath, storefront, ten
                                     '',
                                     constructUrl(found)
                                 );
-                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                window.scrollTo(0, 0);
                                 triggerBackgroundRefresh();
                             } else {
                                 window.location.assign(href);

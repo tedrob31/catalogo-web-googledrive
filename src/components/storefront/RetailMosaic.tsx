@@ -13,10 +13,17 @@ interface RetailMosaicProps {
 }
 
 /**
- * Mosaico Retail 2 + 1 + 1 (inspirado en Falabella):
- * - En PC (4 cols): 1 medio banner destacado (2 cols, ~4:3) + 2 tarjetas verticales (1 col c/u).
- * - En Móvil (2 cols): 1 medio banner arriba (col-span-2, ~4:3) + 2 tarjetas abajo lado a lado.
- * Mantiene la misma proporción en PC y móvil usando 1 sola foto por tarjeta.
+ * Mosaico Retail 2 + 1 + 1 (estilo Falabella):
+ * - Normal (splitReverse=false):
+ *   PC (4 cols): [ Medio Banner 2 cols ] [ Portada 4:5 ] [ Portada 4:5 ]
+ *   Móvil (2 cols): [ Medio Banner 2 cols ] arriba + [ Portada 4:5 ] [ Portada 4:5 ] abajo
+ * - Invertido (splitReverse=true):
+ *   PC (4 cols): [ Portada 4:5 ] [ Portada 4:5 ] [ Medio Banner 2 cols ]
+ *   Móvil (2 cols): [ Portada 4:5 ] [ Portada 4:5 ] arriba + [ Medio Banner 2 cols ] abajo
+ *
+ * Geometría exacta sin recortes:
+ * Dos columnas 4:5 tienen altura 1.25; el Medio Banner de 2 columnas junto a ellas mide 2 : 1.25 = 8:5 (16:10).
+ * Usando aspect-[8/5] en móvil y md:h-full en PC, la misma imagen horizontal 16:10 encaja 100% igual en ambos.
  */
 export default function RetailMosaic({
     block,
@@ -26,8 +33,8 @@ export default function RetailMosaic({
 }: RetailMosaicProps) {
     if (!block.items || block.items.length < 3) {
         return (
-            <div className="my-6 rounded-xl border border-dashed border-gray-300/60 p-6 text-center text-xs text-gray-400">
-                El Mosaico Retail (2 + 1 + 1) requiere 3 elementos (1 destacado + 2 laterales).
+            <div className="my-6 border border-dashed border-gray-300/60 p-6 text-center text-xs text-gray-400">
+                El Mosaico 2 + 1 + 1 requiere exactamente 3 imágenes (1 Medio Banner + 2 portadas 4:5).
             </div>
         );
     }
@@ -39,6 +46,7 @@ export default function RetailMosaic({
 
     const [featured, card1, card2] = block.items;
     const showItemTitles = !block.hideItemTitles;
+    const isReversed = Boolean(block.splitReverse);
 
     const handleLinkClick = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
         if (isPreview) {
@@ -59,15 +67,13 @@ export default function RetailMosaic({
         const safeHref = !isPreview ? sanitizeSafeHref(item.linkHref) : null;
         const cardCls = isFeatured
             ? forceMobile
-                ? 'col-span-2 aspect-[4/3]'
-                : 'col-span-2 aspect-[4/3] md:aspect-auto md:h-full'
-            : forceMobile
-              ? 'col-span-1 aspect-square'
-              : 'col-span-1 aspect-square md:aspect-[4/5]';
+                ? 'aspect-[8/5]'
+                : 'aspect-[8/5] md:aspect-auto md:h-full'
+            : 'aspect-[4/5]';
 
         const inner = (
             <div
-                className={`group relative overflow-hidden rounded-none bg-gray-100 dark:bg-zinc-900 ${cardCls}`}
+                className={`group relative w-full overflow-hidden rounded-none bg-gray-100 dark:bg-zinc-900 ${cardCls}`}
             >
                 {item.imageUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -79,7 +85,7 @@ export default function RetailMosaic({
                     />
                 ) : (
                     <div className="flex h-full w-full items-center justify-center text-xs text-gray-400">
-                        Sin imagen
+                        {isFeatured ? 'Medio Banner (16:10)' : 'Portada (4:5)'}
                     </div>
                 )}
 
@@ -105,13 +111,15 @@ export default function RetailMosaic({
             </div>
         );
 
+        const spanCls = isFeatured ? 'col-span-2 h-full' : 'col-span-1';
+
         if (safeHref) {
             return (
                 <a
                     key={key}
                     href={safeHref}
                     onClick={(e) => handleLinkClick(e, safeHref)}
-                    className={`block ${isFeatured ? 'col-span-2' : 'col-span-1'}`}
+                    className={`block ${spanCls}`}
                 >
                     {inner}
                 </a>
@@ -119,7 +127,7 @@ export default function RetailMosaic({
         }
 
         return (
-            <div key={key} className={isFeatured ? 'col-span-2' : 'col-span-1'}>
+            <div key={key} className={spanCls}>
                 {inner}
             </div>
         );
@@ -137,9 +145,19 @@ export default function RetailMosaic({
                 </h3>
             )}
             <div className={gridCls}>
-                {renderCard(featured, true, 'featured')}
-                {renderCard(card1, false, 'card1')}
-                {renderCard(card2, false, 'card2')}
+                {isReversed ? (
+                    <>
+                        {renderCard(card1, false, 'card1')}
+                        {renderCard(card2, false, 'card2')}
+                        {renderCard(featured, true, 'featured')}
+                    </>
+                ) : (
+                    <>
+                        {renderCard(featured, true, 'featured')}
+                        {renderCard(card1, false, 'card1')}
+                        {renderCard(card2, false, 'card2')}
+                    </>
+                )}
             </div>
         </section>
     );

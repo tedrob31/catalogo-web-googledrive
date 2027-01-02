@@ -187,15 +187,16 @@ export function buildStarterTemplateBlocks(
         });
     }
 
-    const bentoSource = usableAlbums.length >= 5 ? usableAlbums.slice(0, 5) : usableAlbums.slice(0, 3);
-    if (bentoSource.length >= 3) {
+    const mosaicSource = usableAlbums.slice(0, 3);
+    if (mosaicSource.length >= 3) {
         blocks.push({
-            id: `blk_${now}_bento`,
-            type: 'promo_grid',
+            id: `blk_${now}_mosaic`,
+            type: 'retail_mosaic',
             title: '',
+            splitReverse: false,
             hideItemTitles: true,
             spacing: 'small',
-            items: bentoSource.map((a, idx) => ({
+            items: mosaicSource.map((a, idx) => ({
                 title: a.name,
                 linkHref: buildAlbumHref(a),
                 imageUrl: a.coverUrl || pickImage(idx),
@@ -203,7 +204,7 @@ export function buildStarterTemplateBlocks(
         });
     }
 
-    const restSource = usableAlbums.length > 4 ? usableAlbums.slice(4, 12) : [];
+    const restSource = usableAlbums.length > 4 ? usableAlbums.slice(4, 8) : [];
     if (restSource.length > 0) {
         blocks.push({
             id: `blk_${now}_grid_rest`,
